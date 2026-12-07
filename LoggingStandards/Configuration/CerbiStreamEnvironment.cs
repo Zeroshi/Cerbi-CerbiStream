@@ -211,7 +211,8 @@ namespace CerbiStream.Logging.Configuration
             {
                 "none" or "off" or "disabled" => EncryptionType.None,
                 "base64" => EncryptionType.Base64,
-                "aes" or "aes128" or "aes256" => EncryptionType.AES,
+                "aes" or "aes128" or "aes256" => EncryptionType.AES, // legacy AES-128-CBC
+                "aes256gcm" or "aes-256-gcm" or "gcm" => EncryptionType.AES256GCM,
                 _ => null
             };
         }

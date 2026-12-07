@@ -953,7 +953,20 @@ namespace CerbiStream.Logging.Configuration
 
             var encKey = CerbiStreamEnvironment.GetEncryptionKey();
             var encIv = CerbiStreamEnvironment.GetEncryptionIV();
-            if (encKey != null && encIv != null) WithEncryptionKey(encKey, encIv);
+            if (encKey != null && encIv != null)
+            {
+                WithEncryptionKey(encKey, encIv);
+            }
+            else if (encKey != null && EncryptionMode == EncryptionType.AES256GCM)
+            {
+                // AES-256-GCM uses a per-message nonce; key-only configuration is valid.
+                WithEncryptionKey(encKey);
+            }
+            else if (encKey != null && encKey.Length == 32 && EncryptionMode == EncryptionType.None)
+            {
+                // Convenience: 32-byte key without mode defaults callers toward AES-256-GCM when they also set mode via code.
+                WithEncryptionKey(encKey);
+            }
 
             // Console/Telemetry
             var console = CerbiStreamEnvironment.GetBool(CerbiStreamEnvironment.CONSOLE_OUTPUT);

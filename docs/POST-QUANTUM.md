@@ -78,11 +78,12 @@ using var signer = MlDsaPayloadSigner.CreateNew();
 if (signer.IsSupported)
 {
     var record = signer.SignToAuditRecord(batchJson);
-    var ok = MlDsaPayloadSigner.VerifyAuditRecord(record, out var reason);
+    // Verify against a trusted public key supplied independently of the record.
+    var ok = MlDsaPayloadSigner.VerifyAuditRecord(record, signer.PublicKey.Span, out var reason);
 }
 ```
 
-`CreateNew()` never throws when ML-DSA is unsupported; check `IsSupported` before signing.
+`CreateNew()` never throws when ML-DSA is unsupported; check `IsSupported` before signing. When `WithMlDsaSigning` is configured, the queue logging path wraps payloads via `ILogPayloadSigner.WrapSignedPayload` (unsigned if the signer is unavailable — logging does not fail).
 
 ## Algorithm choice
 

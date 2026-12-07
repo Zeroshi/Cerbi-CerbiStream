@@ -40,23 +40,46 @@ namespace UnitTests
             using var signer = MlDsaPayloadSigner.CreateNew();
             if (!signer.IsSupported)
             {
-                Assert.False(MlDsaPayloadSigner.VerifyAuditRecord("{}", out var reason));
+                Assert.False(MlDsaPayloadSigner.VerifyAuditRecord("{}", signer.PublicKey.Span, out var reason));
                 Assert.False(string.IsNullOrEmpty(reason));
                 return;
             }
 
             var record = signer.SignToAuditRecord("audit-line");
-            Assert.True(MlDsaPayloadSigner.VerifyAuditRecord(record, out _));
+            Assert.True(MlDsaPayloadSigner.VerifyAuditRecord(record, signer.PublicKey.Span, out _));
 
             var tampered = record.Replace("audit-line", "audit-LINE", StringComparison.Ordinal);
-            Assert.False(MlDsaPayloadSigner.VerifyAuditRecord(tampered, out var fail));
+            Assert.False(MlDsaPayloadSigner.VerifyAuditRecord(tampered, signer.PublicKey.Span, out var fail));
             Assert.Contains("tamper", fail!, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public void AuditRecord_AllowsEmptyPayload_WhenSupported()
+        {
+            using var signer = MlDsaPayloadSigner.CreateNew();
+            if (!signer.IsSupported)
+                return;
+
+            var record = signer.SignToAuditRecord(string.Empty);
+            Assert.True(MlDsaPayloadSigner.VerifyAuditRecord(record, signer.PublicKey.Span, out var reason), reason);
+        }
+
+        [Fact]
+        public void AuditRecord_RejectsUntrustedEmbeddedKey_WhenSupported()
+        {
+            using var signer = MlDsaPayloadSigner.CreateNew();
+            using var other = MlDsaPayloadSigner.CreateNew();
+            if (!signer.IsSupported || !other.IsSupported)
+                return;
+
+            var record = signer.SignToAuditRecord("payload");
+            Assert.False(MlDsaPayloadSigner.VerifyAuditRecord(record, other.PublicKey.Span, out var reason));
+            Assert.Contains("trusted", reason!, StringComparison.OrdinalIgnoreCase);
         }
 
         [Fact]
         public void HmacTestDouble_VerifyHelper_DetectsTamper()
         {
-            // Portable tamper-evidence test for CI hosts without ML-DSA OS support.
             var signer = new HmacSha256Signer(Encoding.UTF8.GetBytes("test-hmac-key-32-bytes-long!!!!"));
             var data = Encoding.UTF8.GetBytes("record");
             var sig = signer.Sign(data);
@@ -70,6 +93,7 @@ namespace UnitTests
             private readonly byte[] _key;
             public HmacSha256Signer(byte[] key) => _key = key;
             public string AlgorithmId => "HMAC-SHA256-TEST";
+            public bool IsAvailable => true;
             public byte[] Sign(ReadOnlySpan<byte> data) => HMACSHA256.HashData(_key, data);
             public bool Verify(ReadOnlySpan<byte> data, ReadOnlySpan<byte> signature)
                 => CryptographicOperations.FixedTimeEquals(Sign(data), signature.ToArray());

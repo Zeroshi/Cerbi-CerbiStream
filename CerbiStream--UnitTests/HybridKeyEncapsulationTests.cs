@@ -1,8 +1,12 @@
+using CerbiClientLogging.Interfaces.SendMessage;
 using CerbiStream.Encryption;
 using CerbiStream.Helpers;
+using CerbiStream.Interfaces;
 using CerbiStream.Logging.Configuration;
 using CerbiStream.PostQuantum.Configuration;
 using CerbiStream.PostQuantum.Crypto;
+using Microsoft.Extensions.Logging;
+using Moq;
 using System.Security.Cryptography;
 using Xunit;
 using static CerbiStream.Interfaces.IEncryptionTypeProvider;
@@ -95,14 +99,38 @@ namespace UnitTests
         }
 
         [Fact]
-        public void Logging_DoesNotFail_WhenKemReportsFallback()
+        public async Task Logging_EmitsEncryptedLog_WhenKemReportsFallback()
         {
             var material = HybridKeyEncapsulation.Generate(ClassicKemCurve.EcdhP256);
-            var kem = HybridKeyEncapsulation.FromMaterial(material);
-            // Even when PQ unsupported, wrap succeeds (classical).
-            var wrap = kem.Wrap(EncryptionHelpers.GenerateRandomKey256());
-            Assert.NotEmpty(wrap.WrappedKey);
-            Assert.False(string.IsNullOrEmpty(wrap.AlgorithmId));
+            var options = new CerbiStreamOptions()
+                .WithHybridPostQuantumEncryption(HybridKeyEncapsulation.FromMaterial(material));
+
+            var encryption = EncryptionFactory.GetEncryption(options);
+            var mockQueue = new Mock<ISendMessage>();
+            string? captured = null;
+            mockQueue
+                .Setup(q => q.SendMessageAsync(It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync((string payload, string _) =>
+                {
+                    captured = payload;
+                    return true;
+                });
+
+            var mockJson = new Mock<IConvertToJson>();
+            mockJson.Setup(j => j.ConvertMessageToJson(It.IsAny<object>()))
+                .Returns("{\"message\":\"hi\"}");
+
+            var logger = new CerbiClientLogging.Implementations.Logging(
+                mockQueue.Object,
+                mockJson.Object,
+                encryption,
+                options);
+
+            var ok = await logger.LogEventAsync("EncryptFallback", LogLevel.Information);
+            Assert.True(ok);
+            Assert.False(string.IsNullOrEmpty(captured));
+            Assert.StartsWith(CryptoEnvelope.Prefix, captured!);
+            Assert.Equal("{\"message\":\"hi\"}", encryption.Decrypt(captured!));
         }
 
         private sealed class FakeHybridKem : IKeyEncapsulation

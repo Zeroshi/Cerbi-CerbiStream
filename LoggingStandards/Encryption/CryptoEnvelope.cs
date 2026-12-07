@@ -14,6 +14,7 @@ namespace CerbiStream.Encryption
     {
         public const string Prefix = "CS2.";
         public const int CurrentVersion = 2;
+        public const int MaxEncodedLength = 1_048_576; // 1 MiB
 
         private static readonly JsonSerializerOptions JsonOptions = new()
         {
@@ -79,17 +80,37 @@ namespace CerbiStream.Encryption
             return Prefix + Convert.ToBase64String(Encoding.UTF8.GetBytes(json));
         }
 
+        /// <summary>
+        /// Canonical AEAD associated data covering version and algorithm identifiers.
+        /// </summary>
+        public byte[] BuildAssociatedData()
+            => Encoding.UTF8.GetBytes($"v={Version}|ce={ContentEncryption}|kw={KeyWrap}");
+
         public static bool TryDecode(string payload, out CryptoEnvelope? envelope)
         {
             envelope = null;
             if (string.IsNullOrEmpty(payload) || !payload.StartsWith(Prefix, StringComparison.Ordinal))
                 return false;
+            if (payload.Length > MaxEncodedLength)
+                return false;
 
             try
             {
                 var json = Encoding.UTF8.GetString(Convert.FromBase64String(payload.Substring(Prefix.Length)));
+                if (json.Length > MaxEncodedLength)
+                    return false;
+
                 envelope = JsonSerializer.Deserialize<CryptoEnvelope>(json, JsonOptions);
-                return envelope != null && envelope.Version > 0 && !string.IsNullOrEmpty(envelope.ContentEncryption);
+                if (envelope is null
+                    || envelope.Version != CurrentVersion
+                    || string.IsNullOrEmpty(envelope.ContentEncryption)
+                    || string.IsNullOrEmpty(envelope.KeyWrap))
+                {
+                    envelope = null;
+                    return false;
+                }
+
+                return true;
             }
             catch
             {
@@ -100,5 +121,12 @@ namespace CerbiStream.Encryption
 
         public static bool IsEnvelope(string payload)
             => !string.IsNullOrEmpty(payload) && payload.StartsWith(Prefix, StringComparison.Ordinal);
+
+        public static bool IsSupportedKeyWrap(string keyWrap)
+            => keyWrap is CryptoAlgorithms.KeyWrapNone
+                or CryptoAlgorithms.KeyWrapEcdhP256
+                or CryptoAlgorithms.KeyWrapX25519
+                or CryptoAlgorithms.KeyWrapHybridEcdhP256MlKem768
+                or CryptoAlgorithms.KeyWrapHybridX25519MlKem768;
     }
 }

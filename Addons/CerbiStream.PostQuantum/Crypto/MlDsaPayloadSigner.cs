@@ -1,5 +1,6 @@
 using CerbiStream.Encryption;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -7,11 +8,12 @@ namespace CerbiStream.PostQuantum.Crypto
 {
     /// <summary>
     /// Optional ML-DSA-65 (NIST FIPS 204) signer for log batches / audit records.
-    /// Feature-detects <see cref="MLDsa.IsSupported"/>; when unsupported, <see cref="IsSupported"/> is false
-    /// and sign/verify throw <see cref="PlatformNotSupportedException"/> (callers should check first).
     /// </summary>
     public sealed class MlDsaPayloadSigner : ILogPayloadSigner, IDisposable
     {
+        public const int AuditRecordVersion = 1;
+        public const int MaxAuditRecordLength = 1_048_576;
+
         private readonly MLDsa? _key;
         private readonly byte[] _publicKey;
         private bool _disposed;
@@ -19,6 +21,8 @@ namespace CerbiStream.PostQuantum.Crypto
         public string AlgorithmId => CryptoAlgorithms.SignatureMlDsa65;
 
         public bool IsSupported { get; }
+
+        public bool IsAvailable => IsSupported;
 
         public ReadOnlyMemory<byte> PublicKey => _publicKey;
 
@@ -35,10 +39,6 @@ namespace CerbiStream.PostQuantum.Crypto
             catch { return false; }
         }
 
-        /// <summary>
-        /// Generates a new ML-DSA-65 key. Returns a signer with <see cref="IsSupported"/> false when PQ is unavailable
-        /// (does not throw — so logging setup never fails).
-        /// </summary>
         public static MlDsaPayloadSigner CreateNew()
         {
             if (!IsPlatformSupported())
@@ -52,16 +52,16 @@ namespace CerbiStream.PostQuantum.Crypto
             return new MlDsaPayloadSigner(key, publicKey, true);
         }
 
-        public static MlDsaPayloadSigner Import(byte[] privateKey, byte[] publicKey)
+        public static MlDsaPayloadSigner Import(byte[] privateKey)
         {
             if (!IsPlatformSupported())
             {
-                Console.Error.WriteLine("[CerbiStream.PostQuantum] ML-DSA-65 unavailable; import stored as verify-only stub.");
-                return new MlDsaPayloadSigner(null, publicKey ?? Array.Empty<byte>(), false);
+                Console.Error.WriteLine("[CerbiStream.PostQuantum] ML-DSA-65 unavailable; import stored as unsupported stub.");
+                return new MlDsaPayloadSigner(null, Array.Empty<byte>(), false);
             }
 
             var key = MLDsa.ImportMLDsaPrivateKey(MLDsaAlgorithm.MLDsa65, privateKey);
-            var pub = publicKey ?? key.ExportMLDsaPublicKey();
+            var pub = key.ExportMLDsaPublicKey();
             return new MlDsaPayloadSigner(key, pub, true);
         }
 
@@ -93,16 +93,16 @@ namespace CerbiStream.PostQuantum.Crypto
             return _key.VerifyData(data.ToArray(), signature.ToArray());
         }
 
-        /// <summary>
-        /// Signs a UTF-8 payload and returns a versioned JSON audit record.
-        /// </summary>
+        public string WrapSignedPayload(string payload) => SignToAuditRecord(payload);
+
         public string SignToAuditRecord(string payload)
         {
-            var bytes = System.Text.Encoding.UTF8.GetBytes(payload);
-            var signature = Sign(bytes);
+            payload ??= string.Empty;
+            var signedBytes = BuildSignedBytes(AuditRecordVersion, AlgorithmId, payload);
+            var signature = Sign(signedBytes);
             var record = new SignedAuditRecord
             {
-                Version = 1,
+                Version = AuditRecordVersion,
                 Algorithm = AlgorithmId,
                 Payload = payload,
                 Signature = Convert.ToBase64String(signature),
@@ -111,9 +111,24 @@ namespace CerbiStream.PostQuantum.Crypto
             return JsonSerializer.Serialize(record);
         }
 
-        public static bool VerifyAuditRecord(string auditRecordJson, out string? failureReason)
+        /// <summary>
+        /// Verifies an audit record against a trusted public key supplied independently of the record.
+        /// </summary>
+        public static bool VerifyAuditRecord(string auditRecordJson, ReadOnlySpan<byte> trustedPublicKey, out string? failureReason)
         {
             failureReason = null;
+            if (string.IsNullOrEmpty(auditRecordJson))
+            {
+                failureReason = "Missing audit JSON.";
+                return false;
+            }
+
+            if (auditRecordJson.Length > MaxAuditRecordLength)
+            {
+                failureReason = "Audit record exceeds maximum allowed size.";
+                return false;
+            }
+
             SignedAuditRecord? record;
             try
             {
@@ -125,9 +140,15 @@ namespace CerbiStream.PostQuantum.Crypto
                 return false;
             }
 
-            if (record is null || string.IsNullOrEmpty(record.Payload) || string.IsNullOrEmpty(record.Signature) || string.IsNullOrEmpty(record.PublicKey))
+            if (record is null || record.Payload is null || string.IsNullOrEmpty(record.Signature))
             {
                 failureReason = "Missing required audit fields.";
+                return false;
+            }
+
+            if (record.Version != AuditRecordVersion)
+            {
+                failureReason = "Unsupported audit record version: " + record.Version;
                 return false;
             }
 
@@ -143,12 +164,29 @@ namespace CerbiStream.PostQuantum.Crypto
                 return false;
             }
 
+            if (!string.IsNullOrEmpty(record.PublicKey))
+            {
+                try
+                {
+                    var embedded = Convert.FromBase64String(record.PublicKey);
+                    if (!CryptographicOperations.FixedTimeEquals(embedded, trustedPublicKey))
+                    {
+                        failureReason = "Embedded public key does not match trusted public key.";
+                        return false;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    failureReason = "Invalid embedded public key: " + ex.Message;
+                    return false;
+                }
+            }
+
             try
             {
-                using var key = MLDsa.ImportMLDsaPublicKey(MLDsaAlgorithm.MLDsa65, Convert.FromBase64String(record.PublicKey));
-                var ok = key.VerifyData(
-                    System.Text.Encoding.UTF8.GetBytes(record.Payload),
-                    Convert.FromBase64String(record.Signature));
+                using var key = MLDsa.ImportMLDsaPublicKey(MLDsaAlgorithm.MLDsa65, trustedPublicKey.ToArray());
+                var signedBytes = BuildSignedBytes(record.Version, record.Algorithm, record.Payload);
+                var ok = key.VerifyData(signedBytes, Convert.FromBase64String(record.Signature));
                 if (!ok) failureReason = "Signature mismatch (tamper detected).";
                 return ok;
             }
@@ -158,6 +196,9 @@ namespace CerbiStream.PostQuantum.Crypto
                 return false;
             }
         }
+
+        internal static byte[] BuildSignedBytes(int version, string algorithm, string payload)
+            => Encoding.UTF8.GetBytes($"v={version}|alg={algorithm}|payload={payload}");
 
         private void EnsureSupported()
         {
