@@ -16,7 +16,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\LoggingStandards\CerbiStream.csproj" />
-    <PackageReference Include="AWSSDK.CloudWatchLogs" Version="4.0.14.5" />
+    <PackageReference Include="AWSSDK.CloudWatchLogs" Version="4.1.0.3" />
     <PackageReference Include="AWSSDK.Kinesis" Version="4.0.8" />
     <PackageReference Include="AWSSDK.S3" Version="4.0.7" />
     <PackageReference Include="AWSSDK.SQS" Version="4.0.2.14" />
