@@ -12,6 +12,8 @@ public static class EnvironmentDetector
     private static readonly Lazy<string> _environment = new(DetectEnvironment);
     private static readonly Lazy<string> _instanceId = new(DetectInstanceId);
     private static readonly Lazy<string?> _appVersion = new(DetectAppVersion);
+    private static readonly Lazy<string?> _deploymentId = new(() =>
+        System.Environment.GetEnvironmentVariable("DEPLOYMENT_ID"));
 
     /// <summary>
     /// Detected environment (Development, Staging, Production, etc.)
@@ -30,6 +32,11 @@ public static class EnvironmentDetector
     /// Fallback chain: APP_VERSION env var → Assembly version → null
     /// </summary>
     public static string? AppVersion => _appVersion.Value;
+
+    /// <summary>
+    /// Optional deployment id from the DEPLOYMENT_ID environment variable (cached).
+    /// </summary>
+    public static string? DeploymentId => _deploymentId.Value;
 
     private static string DetectEnvironment()
     {

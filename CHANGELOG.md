@@ -9,6 +9,14 @@ The format is based on Keep a Changelog and this project adheres to Semantic Ver
 - Governance/profile failures fail safe inside `ILogger.Log*` instead of throwing to callers.
 - Dev/minimal modes no longer start Azure Service Bus scoring or emit "dropping N events" noise when a queue is not configured.
 - Docs/samples updated to the canonical profile format; MEL console rendered-message redaction documented (inner-factory path).
+- Plain MEL adapter (`CerbiStreamLoggerAdapter`) no longer writes to the console when `EnableConsoleOutput` is false (the previous `else` branch always called `Console.WriteLine` with a `[QueueType]` prefix).
+- Plain MEL adapter skips the formatter entirely when console output and scoring are both inactive (`ForPerformance` / lean prod-plain).
+- `WithAsyncConsoleOutput(true)` now applies to the MEL adapter path (not only `Relax()` wrapper), chosen per adapter/provider so sync registrations stay synchronous.
+- Async console dispatcher falls back to synchronous `WriteLine` when the bounded queue is full, and provider dispose completes/drains the channel before shutdown.
+- Scoring transform hot path: remove per-call reflection for optional DTO fields; cache `DEPLOYMENT_ID`; avoid nullable-dictionary / enum `ToString` churn on the adapter scoring branch.
+
+### Added
+- In-repo `RealSinkBenchmarks` BenchmarkDotNet project that compares CerbiStream against MEL/Serilog/NLog/log4net using real sinks (not no-op providers).
 
 ## [1.1.22] - 2026-01-01
 ### Security

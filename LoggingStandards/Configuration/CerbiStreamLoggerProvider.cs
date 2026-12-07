@@ -1,8 +1,10 @@
+using CerbiStream.Infrastructure;
 using CerbiStream.Logging.Configuration;
 using CerbiStream.Scoring;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Concurrent;
+using System.Threading;
 
 namespace CerbiStream.Configuration
 {
@@ -11,10 +13,15 @@ namespace CerbiStream.Configuration
         private readonly CerbiStreamOptions _options;
         private readonly IScoringService? _ScoringService;
         private readonly ConcurrentDictionary<string, CerbiStreamLoggerAdapter> _loggers = new();
+        private readonly bool _ownsAsyncConsole;
+        private int _disposed;
 
         public CerbiStreamLoggerProvider(CerbiStreamOptions options)
         {
             _options = options ?? throw new ArgumentNullException(nameof(options));
+            _ownsAsyncConsole = _options.EnableAsyncConsoleOutput;
+            if (_ownsAsyncConsole)
+                ConsoleLogWriter.AddRef();
 
             // Create ScoringService only when queue sending is enabled and a real Service Bus
             // connection string was supplied. Default placeholder hosts (e.g. "localhost") must
@@ -47,8 +54,15 @@ namespace CerbiStream.Configuration
 
         public void Dispose()
         {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+                return;
+
             _loggers.Clear();
             _ScoringService?.Dispose();
+
+            // Drain the shared async console dispatcher when this provider enabled it.
+            if (_ownsAsyncConsole)
+                ConsoleLogWriter.Release();
         }
     }
 }

@@ -121,7 +121,7 @@ namespace CerbiStream.Configuration
             var options = new CerbiStreamOptions();
             configureOptions(options);
 
-            // Enable async console if requested
+            // Relax() wrapper async console (MEL adapter dispatcher is owned by CerbiStreamLoggerProvider).
             if (options.EnableAsyncConsoleOutput)
             {
                 CerbiStream.Extensions.CerbiLoggerWrapper.EnableAsyncConsole();
