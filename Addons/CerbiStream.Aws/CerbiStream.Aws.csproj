@@ -15,6 +15,7 @@
     <PackageTags>CerbiStream; AWS; SQS; Kinesis; S3; CloudWatch; Logging; Governance</PackageTags>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="CerbiShield.Contracts" Version="1.4.0" />
     <ProjectReference Include="..\..\LoggingStandards\CerbiStream.csproj" />
     <PackageReference Include="AWSSDK.CloudWatchLogs" Version="4.0.14.5" />
     <PackageReference Include="AWSSDK.Kinesis" Version="4.0.8" />
