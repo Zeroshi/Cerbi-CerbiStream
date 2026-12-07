@@ -1,12 +1,7 @@
 ﻿using CerbiClientLogging.Implementations;
 using CerbiClientLogging.Interfaces;
-using CerbiStream.Helpers;
 using CerbiStream.Logging.Configuration;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using static CerbiStream.Interfaces.IEncryptionTypeProvider;
 
 namespace CerbiStream.Encryption
@@ -20,6 +15,7 @@ namespace CerbiStream.Encryption
                 EncryptionType.None => new NoOpEncryption(),
                 EncryptionType.Base64 => new EncryptionImplementation(true, EncryptionType.Base64),
                 EncryptionType.AES => CreateAesEncryption(options),
+                EncryptionType.AES256GCM => CreateAes256GcmEncryption(options),
                 _ => new NoOpEncryption()
             };
         }
@@ -37,6 +33,21 @@ namespace CerbiStream.Encryption
                 throw new InvalidOperationException("AES encryption requires 16-byte key and IV for AES-128.");
 
             return new AesEncryption(key, iv);
+        }
+
+        private static IEncryption CreateAes256GcmEncryption(CerbiStreamOptions options)
+        {
+            if (options.KeyEncapsulation != null)
+                return new Aes256GcmEncryption(options.KeyEncapsulation);
+
+            var key = options.EncryptionKey;
+            if (key == null)
+                throw new InvalidOperationException("AES-256-GCM requires a 32-byte key (WithEncryptionKey) or a KeyEncapsulation provider.");
+
+            if (key.Length != 32)
+                throw new InvalidOperationException("AES-256-GCM requires a 32-byte key.");
+
+            return new Aes256GcmEncryption(key);
         }
     }
 }

@@ -8,7 +8,7 @@
     <Title>CerbiStream.All</Title>
     <Description>
       Metapackage that references CerbiStream core plus every official destination add-on
-      (AWS, Azure, GCP, RabbitMQ, Datadog, Application Insights, OpenTelemetry, SqlServer).
+      (AWS, Azure, GCP, RabbitMQ, Datadog, Application Insights, OpenTelemetry, SqlServer, PostQuantum).
       Use this when upgrading from CerbiStream 2.0.x and you need the previous full dependency surface.
     </Description>
     <PackageTags>CerbiStream; Metapackage; Logging; Governance</PackageTags>
@@ -26,6 +26,7 @@
     <ProjectReference Include="..\CerbiStream.ApplicationInsights\CerbiStream.ApplicationInsights.csproj" PrivateAssets="none" />
     <ProjectReference Include="..\CerbiStream.OpenTelemetry\CerbiStream.OpenTelemetry.csproj" PrivateAssets="none" />
     <ProjectReference Include="..\CerbiStream.SqlServer\CerbiStream.SqlServer.csproj" PrivateAssets="none" />
+    <ProjectReference Include="..\CerbiStream.PostQuantum\CerbiStream.PostQuantum.csproj" PrivateAssets="none" />
   </ItemGroup>
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />

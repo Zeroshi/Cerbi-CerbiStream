@@ -94,6 +94,7 @@ jobs:
             Addons/CerbiStream.ApplicationInsights/CerbiStream.ApplicationInsights.csproj \
             Addons/CerbiStream.OpenTelemetry/CerbiStream.OpenTelemetry.csproj \
             Addons/CerbiStream.SqlServer/CerbiStream.SqlServer.csproj \
+            Addons/CerbiStream.PostQuantum/CerbiStream.PostQuantum.csproj \
             Addons/CerbiStream.All/CerbiStream.All.csproj
           do
             dotnet pack "$proj" --configuration Release --no-build --output "${{ github.workspace }}/nupkgs" /p:PackageVersion=${{ env.VERSION }}
@@ -105,7 +106,7 @@ jobs:
           ls -l "${{ github.workspace }}/nupkgs/"*.nupkg || (echo "No NuGet packages found!" && exit 1)
           count=$(ls -1 "${{ github.workspace }}/nupkgs/"CerbiStream*.nupkg | grep -v snupkg | wc -l)
           echo "Packed $count CerbiStream*.nupkg files"
-          test "$count" -ge 10
+          test "$count" -ge 11
 
       # Fail fast if the NuGet API key is missing on a release.
       - name: Test NuGet API Key

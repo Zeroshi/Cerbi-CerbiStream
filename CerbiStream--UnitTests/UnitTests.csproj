@@ -39,6 +39,7 @@
     <ProjectReference Include="..\Addons\CerbiStream.ApplicationInsights\CerbiStream.ApplicationInsights.csproj" />
     <ProjectReference Include="..\Addons\CerbiStream.OpenTelemetry\CerbiStream.OpenTelemetry.csproj" />
     <ProjectReference Include="..\Addons\CerbiStream.SqlServer\CerbiStream.SqlServer.csproj" />
+    <ProjectReference Include="..\Addons\CerbiStream.PostQuantum\CerbiStream.PostQuantum.csproj" />
   </ItemGroup>
 
 </Project>

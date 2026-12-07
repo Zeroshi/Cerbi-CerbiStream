@@ -37,6 +37,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CerbiStream.SqlServer", "Ad
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CerbiStream.All", "Addons\CerbiStream.All\CerbiStream.All.csproj", "{3690F153-E320-49BA-8862-07ED1370C966}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CerbiStream.PostQuantum", "Addons\CerbiStream.PostQuantum\CerbiStream.PostQuantum.csproj", "{74E1FE57-1D5E-4683-856C-AB16AD856EC8}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -215,6 +217,18 @@ Global
 		{3690F153-E320-49BA-8862-07ED1370C966}.Release|x64.Build.0 = Release|Any CPU
 		{3690F153-E320-49BA-8862-07ED1370C966}.Release|x86.ActiveCfg = Release|Any CPU
 		{3690F153-E320-49BA-8862-07ED1370C966}.Release|x86.Build.0 = Release|Any CPU
+		{74E1FE57-1D5E-4683-856C-AB16AD856EC8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{74E1FE57-1D5E-4683-856C-AB16AD856EC8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{74E1FE57-1D5E-4683-856C-AB16AD856EC8}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{74E1FE57-1D5E-4683-856C-AB16AD856EC8}.Debug|x64.Build.0 = Debug|Any CPU
+		{74E1FE57-1D5E-4683-856C-AB16AD856EC8}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{74E1FE57-1D5E-4683-856C-AB16AD856EC8}.Debug|x86.Build.0 = Debug|Any CPU
+		{74E1FE57-1D5E-4683-856C-AB16AD856EC8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{74E1FE57-1D5E-4683-856C-AB16AD856EC8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{74E1FE57-1D5E-4683-856C-AB16AD856EC8}.Release|x64.ActiveCfg = Release|Any CPU
+		{74E1FE57-1D5E-4683-856C-AB16AD856EC8}.Release|x64.Build.0 = Release|Any CPU
+		{74E1FE57-1D5E-4683-856C-AB16AD856EC8}.Release|x86.ActiveCfg = Release|Any CPU
+		{74E1FE57-1D5E-4683-856C-AB16AD856EC8}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -229,6 +243,7 @@ Global
 		{768ADFBF-4B8A-453C-B39F-3F9304B873D8} = {E1748B93-FA13-C50B-BD89-C3B777E73FCB}
 		{8B812764-C387-454C-87DB-3C618358BD3E} = {E1748B93-FA13-C50B-BD89-C3B777E73FCB}
 		{3690F153-E320-49BA-8862-07ED1370C966} = {E1748B93-FA13-C50B-BD89-C3B777E73FCB}
+		{74E1FE57-1D5E-4683-856C-AB16AD856EC8} = {E1748B93-FA13-C50B-BD89-C3B777E73FCB}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {4C1320A7-74B1-4F78-A4B1-7743EA2038C4}

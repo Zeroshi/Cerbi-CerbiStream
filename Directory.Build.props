@@ -20,7 +20,7 @@
     <RepositoryBranch>master</RepositoryBranch>
     <PackageReleaseNotes>See CHANGELOG.md and docs/RELEASE-NOTES.md</PackageReleaseNotes>
     <NeutralLanguage>en-US</NeutralLanguage>
-    <CerbiStreamPackageVersion>3.0.0</CerbiStreamPackageVersion>
+    <CerbiStreamPackageVersion>3.1.0</CerbiStreamPackageVersion>
     <Version>$(CerbiStreamPackageVersion)</Version>
   </PropertyGroup>
 
