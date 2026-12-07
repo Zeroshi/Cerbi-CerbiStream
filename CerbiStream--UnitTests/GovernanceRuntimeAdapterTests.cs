@@ -266,7 +266,8 @@ namespace CerbiStream.Tests
         [Fact(DisplayName = "PolicyReload - File change updates redaction policy")]
         public void PolicyReload_OnFileChange_UpdatesRedaction()
         {
-            var temp = Path.Combine(Path.GetTempPath(), "cerbi_policy_test.json");
+            // Unique path: shared fixed names race when TFMs run in parallel on CI.
+            var temp = Path.Combine(Path.GetTempPath(), $"cerbi_policy_change_{Guid.NewGuid():N}.json");
             try
             {
                 // initial policy with no disallowed fields
@@ -282,17 +283,20 @@ namespace CerbiStream.Tests
 
                 // update policy to include 'secret'
                 File.WriteAllText(temp, "{\"EnforcementMode\":\"Strict\",\"LoggingProfiles\":{\"default\":{\"name\":\"default\",\"version\":\"2026.07\",\"disallowedFields\":[\"secret\"],\"fieldSeverities\":{}}}}");
-                // Touch file time
-                File.SetLastWriteTimeUtc(temp, DateTime.UtcNow.AddSeconds(1));
+                File.SetLastWriteTimeUtc(temp, DateTime.UtcNow.AddSeconds(2));
 
-                var data2 = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase)
+                // Wait for watcher/timestamp reload (adapter may still hold the prior profile briefly).
+                var reloaded = SpinWait.SpinUntil(() =>
                 {
-                    ["secret"] = "topsecret"
-                };
+                    var data2 = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["secret"] = "topsecret"
+                    };
+                    adapter.ValidateAndRedactInPlace(data2);
+                    return Equals(data2["secret"], "***REDACTED***");
+                }, TimeSpan.FromSeconds(5));
 
-                // Allow some time for watcher to observe change (if watcher available); adapter also checks timestamp on call
-                adapter.ValidateAndRedactInPlace(data2);
-                Assert.Equal("***REDACTED***", data2["secret"]);
+                Assert.True(reloaded, "Expected policy reload to redact 'secret' after file change.");
             }
             finally
             {
