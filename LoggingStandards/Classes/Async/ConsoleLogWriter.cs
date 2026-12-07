@@ -4,8 +4,9 @@ using System.Threading;
 namespace CerbiStream.Infrastructure
 {
     /// <summary>
-    /// Shared console sink used by the plain MEL adapter. Avoids an extra composite
-    /// string allocation on the sync path by writing the prefix and message in parts.
+    /// Shared console sink used by the plain MEL adapter.
+    /// Async vs sync is chosen per call from the adapter's options so one registration
+    /// cannot force every provider onto the async dispatcher.
     /// </summary>
     internal static class ConsoleLogWriter
     {
@@ -14,24 +15,42 @@ namespace CerbiStream.Infrastructure
             "Trace", "Debug", "Information", "Warning", "Error", "Critical", "None"
         };
 
+        private static readonly object Gate = new();
         private static AsyncConsoleDispatcher? _dispatcher;
-        private static int _asyncEnabled;
+        private static int _refCount;
 
-        public static void EnableAsync(bool enabled = true, int capacity = 8192)
+        /// <summary>
+        /// Increments the shared async-dispatcher refcount (creates on first use).
+        /// Pair with <see cref="Release"/> from provider disposal.
+        /// </summary>
+        public static void AddRef(int capacity = 8192)
         {
-            if (enabled)
+            lock (Gate)
             {
-                if (Interlocked.Exchange(ref _asyncEnabled, 1) == 0)
-                    _dispatcher = new AsyncConsoleDispatcher(capacity);
+                if (_refCount++ == 0)
+                    Volatile.Write(ref _dispatcher, new AsyncConsoleDispatcher(capacity));
             }
-            else
+        }
+
+        /// <summary>
+        /// Decrements the shared async-dispatcher refcount and drains on last release.
+        /// </summary>
+        public static void Release()
+        {
+            AsyncConsoleDispatcher? toDispose = null;
+            lock (Gate)
             {
-                if (Interlocked.Exchange(ref _asyncEnabled, 0) == 1)
+                if (_refCount <= 0)
+                    return;
+
+                if (--_refCount == 0)
                 {
-                    _dispatcher?.Dispose();
-                    _dispatcher = null;
+                    toDispose = _dispatcher;
+                    Volatile.Write(ref _dispatcher, null);
                 }
             }
+
+            toDispose?.Dispose();
         }
 
         public static string GetLevelName(Microsoft.Extensions.Logging.LogLevel level)
@@ -42,20 +61,22 @@ namespace CerbiStream.Infrastructure
 
         /// <summary>
         /// Writes the historical DevMinimal format: "[Dev] {level}: {message}".
+        /// Uses a single WriteLine so concurrent callers cannot interleave one event.
         /// </summary>
-        public static void WriteDev(Microsoft.Extensions.Logging.LogLevel level, string message)
+        public static void WriteDev(Microsoft.Extensions.Logging.LogLevel level, string message, bool useAsync)
         {
-            if (Volatile.Read(ref _asyncEnabled) == 1 && _dispatcher != null)
+            var line = string.Concat("[Dev] ", GetLevelName(level), ": ", message);
+            if (useAsync)
             {
-                _dispatcher.Enqueue(string.Concat("[Dev] ", GetLevelName(level), ": ", message));
-                return;
+                var dispatcher = Volatile.Read(ref _dispatcher);
+                if (dispatcher != null)
+                {
+                    dispatcher.Enqueue(line);
+                    return;
+                }
             }
 
-            var stdout = Console.Out;
-            stdout.Write("[Dev] ");
-            stdout.Write(GetLevelName(level));
-            stdout.Write(": ");
-            stdout.WriteLine(message);
+            Console.WriteLine(line);
         }
     }
 }

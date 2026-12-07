@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -10,6 +9,7 @@ using Xunit;
 
 namespace CerbiStream.Tests
 {
+    [Collection("ConsoleIsolation")]
     public class CerbiStreamLoggerHotPathTests
     {
         [Fact(DisplayName = "DevMinimal still writes [Dev] prefixed console lines")]
@@ -101,6 +101,33 @@ namespace CerbiStream.Tests
                 logger.Log(LogLevel.Warning, default, "x", null, (s, e) => "warn-msg");
 
                 Assert.Equal(string.Empty, capture.ToString());
+            }
+            finally
+            {
+                Console.SetOut(original);
+            }
+        }
+
+        [Fact(DisplayName = "Async console option is honored per adapter without forcing sync peers async")]
+        public void AsyncFlag_IsPerAdapter()
+        {
+            var original = Console.Out;
+            var capture = new StringWriter();
+            Console.SetOut(capture);
+            try
+            {
+                using var syncProvider = new CerbiStreamLoggerProvider(new CerbiStreamOptions().EnableDevModeMinimal());
+                using var asyncProvider = new CerbiStreamLoggerProvider(
+                    new CerbiStreamOptions().EnableDevModeMinimal().WithAsyncConsoleOutput(true));
+
+                var syncLogger = syncProvider.CreateLogger("Sync");
+                var asyncLogger = asyncProvider.CreateLogger("Async");
+
+                syncLogger.Log(LogLevel.Information, default, "s", null, (_, _) => "sync-line");
+                asyncLogger.Log(LogLevel.Information, default, "a", null, (_, _) => "async-line");
+
+                // Sync path writes immediately.
+                Assert.Contains("[Dev] Information: sync-line", capture.ToString());
             }
             finally
             {

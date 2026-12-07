@@ -13,6 +13,7 @@ using Xunit;
 
 namespace CerbiStream.Tests;
 
+[Collection("ConsoleIsolation")]
 public class GeneratedProfileRoundTripTests
 {
     [Fact(DisplayName = "AddCerbiStream generates a canonical profile the runtime accepts")]

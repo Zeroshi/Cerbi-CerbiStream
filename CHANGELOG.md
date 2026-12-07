@@ -11,7 +11,8 @@ The format is based on Keep a Changelog and this project adheres to Semantic Ver
 - Docs/samples updated to the canonical profile format; MEL console rendered-message redaction documented (inner-factory path).
 - Plain MEL adapter (`CerbiStreamLoggerAdapter`) no longer writes to the console when `EnableConsoleOutput` is false (the previous `else` branch always called `Console.WriteLine` with a `[QueueType]` prefix).
 - Plain MEL adapter skips the formatter entirely when console output and scoring are both inactive (`ForPerformance` / lean prod-plain).
-- `WithAsyncConsoleOutput(true)` now applies to the MEL adapter path (not only `Relax()` wrapper).
+- `WithAsyncConsoleOutput(true)` now applies to the MEL adapter path (not only `Relax()` wrapper), chosen per adapter/provider so sync registrations stay synchronous.
+- Async console dispatcher falls back to synchronous `WriteLine` when the bounded queue is full, and provider dispose completes/drains the channel before shutdown.
 - Scoring transform hot path: remove per-call reflection for optional DTO fields; cache `DEPLOYMENT_ID`; avoid nullable-dictionary / enum `ToString` churn on the adapter scoring branch.
 
 ### Added

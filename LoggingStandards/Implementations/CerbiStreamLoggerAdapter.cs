@@ -15,6 +15,7 @@ namespace CerbiStream.Logging.Configuration
         private readonly CerbiStreamOptions _options;
         private readonly IScoringService? _ScoringService;
         private readonly bool _writeConsole;
+        private readonly bool _useAsyncConsole;
         private readonly bool _sendScoring;
 
         public CerbiStreamLoggerAdapter(string categoryName, CerbiStreamOptions options, IScoringService? ScoringService = null)
@@ -23,6 +24,7 @@ namespace CerbiStream.Logging.Configuration
             _options = options;
             _ScoringService = ScoringService;
             _writeConsole = options.EnableConsoleOutput;
+            _useAsyncConsole = options.EnableAsyncConsoleOutput;
             _sendScoring = ScoringService != null && !options.DisableQueueSending;
         }
 
@@ -42,7 +44,7 @@ namespace CerbiStream.Logging.Configuration
             var message = formatter(state, exception);
 
             if (_writeConsole)
-                ConsoleLogWriter.WriteDev(logLevel, message);
+                ConsoleLogWriter.WriteDev(logLevel, message, _useAsyncConsole);
 
             if (_sendScoring)
                 EnqueueScoring(logLevel, message, exception);
@@ -67,7 +69,7 @@ namespace CerbiStream.Logging.Configuration
         public void LogEvent(string message, LogLevel level, Dictionary<string, string> metadata)
         {
             if (_writeConsole)
-                ConsoleLogWriter.WriteDev(level, message);
+                ConsoleLogWriter.WriteDev(level, message, _useAsyncConsole);
 
             EnrichWithTelemetryContext(metadata);
 

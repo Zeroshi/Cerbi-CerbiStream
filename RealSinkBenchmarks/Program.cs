@@ -46,7 +46,7 @@ public class RealSinkBench
         Directory.CreateDirectory(Dir);
         _origOut = Console.Out;
         Console.SetOut(Verify.Enabled ? Verify.Counter : TextWriter.Null);
-        var gov = Path.GetFullPath("gov.json");
+        var gov = Path.Combine(AppContext.BaseDirectory, "gov.json");
 
         _melConsole = FromServices(s => s.AddLogging(b => { b.ClearProviders(); b.AddConsole(); }), _disposables);
 
