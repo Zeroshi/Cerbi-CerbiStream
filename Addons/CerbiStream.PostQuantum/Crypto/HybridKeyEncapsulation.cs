@@ -44,12 +44,15 @@ namespace CerbiStream.PostQuantum.Crypto
 
             ValidateClassicKeyPair(_classicPrivatePkcs8, _classicPublicSpki);
 
-            IsPostQuantumAvailable = DetectMlKem()
-                && _mlKemEncapsulationKey is { Length: > 0 }
-                && _mlKemDecapsulationKey is { Length: > 0 };
+            // Wrap needs only the recipient encapsulation (public) key.
+            IsPostQuantumAvailable = DetectMlKem() && _mlKemEncapsulationKey is { Length: > 0 };
 
-            if (IsPostQuantumAvailable)
-                ValidateMlKemKeyPair(_mlKemDecapsulationKey!, _mlKemEncapsulationKey!);
+            if (DetectMlKem()
+                && _mlKemEncapsulationKey is { Length: > 0 }
+                && _mlKemDecapsulationKey is { Length: > 0 })
+            {
+                ValidateMlKemKeyPair(_mlKemDecapsulationKey, _mlKemEncapsulationKey);
+            }
 
             AlgorithmId = ResolveAlgorithmId(IsPostQuantumAvailable && _preferPostQuantum, classicCurve);
 
@@ -105,10 +108,7 @@ namespace CerbiStream.PostQuantum.Crypto
         {
             var usePq = _preferPostQuantum && IsPostQuantumAvailable && _mlKemEncapsulationKey != null;
 
-            if (!ClassicKem.IsCurveSupported(_classicCurve))
-                throw new PlatformNotSupportedException(
-                    $"Classic curve {_classicCurve} is not supported on this platform; cannot wrap with mismatched fallback keys.");
-
+            // Curve support was validated at construction; avoid per-message ECDH probe cost.
             var (ephemeralPub, classicSecret) = ClassicKem.DeriveEphemeral(_classicCurve, _classicPublicSpki);
 
             byte[] kek;
@@ -149,11 +149,12 @@ namespace CerbiStream.PostQuantum.Crypto
                 CryptographicOperations.ZeroMemory(classicSecret);
             }
 
+            const int tagSize = 16;
             var wrapNonce = RandomNumberGenerator.GetBytes(AesGcm.NonceByteSizes.MaxSize);
             var wrapped = new byte[dataEncryptionKey.Length];
-            var wrapTag = new byte[AesGcm.TagByteSizes.MaxSize];
+            var wrapTag = new byte[tagSize];
             var wrapAad = EncodingAad(algId);
-            using (var aes = new AesGcm(kek, wrapTag.Length))
+            using (var aes = new AesGcm(kek, tagSize))
             {
                 aes.Encrypt(wrapNonce, dataEncryptionKey, wrapped, wrapTag, wrapAad);
             }
@@ -186,6 +187,8 @@ namespace CerbiStream.PostQuantum.Crypto
             var wrapped = Convert.FromBase64String(envelope.WrappedKey);
             var wrapNonce = Convert.FromBase64String(envelope.WrapNonce);
             var wrapTag = Convert.FromBase64String(envelope.WrapTag);
+            if (wrapTag.Length != 16)
+                throw new CryptographicException("Wrapped-key GCM tag must be 16 bytes.");
             var ephemeral = Convert.FromBase64String(envelope.ClassicEphemeralPublicKey);
 
             var classicSecret = ClassicKem.DeriveWithPrivate(_classicPrivatePkcs8, ephemeral);
@@ -222,7 +225,7 @@ namespace CerbiStream.PostQuantum.Crypto
             try
             {
                 var wrapAad = EncodingAad(envelope.KeyWrap);
-                using var aes = new AesGcm(kek, wrapTag.Length);
+                using var aes = new AesGcm(kek, 16);
                 aes.Decrypt(wrapNonce, wrapped, wrapTag, dek, wrapAad);
                 return dek;
             }

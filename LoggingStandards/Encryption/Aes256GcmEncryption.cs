@@ -58,10 +58,11 @@ namespace CerbiStream.Encryption
                 dek = _staticKey!;
             }
 
+            const int tagSize = 16;
             var plaintext = Encoding.UTF8.GetBytes(data);
             var nonce = RandomNumberGenerator.GetBytes(AesGcm.NonceByteSizes.MaxSize);
             var ciphertext = new byte[plaintext.Length];
-            var tag = new byte[AesGcm.TagByteSizes.MaxSize];
+            var tag = new byte[tagSize];
 
             var envelope = new CryptoEnvelope
             {
@@ -83,7 +84,7 @@ namespace CerbiStream.Encryption
             }
 
             var aad = envelope.BuildAssociatedData();
-            using (var aes = new AesGcm(dek, tag.Length))
+            using (var aes = new AesGcm(dek, tagSize))
             {
                 aes.Encrypt(nonce, plaintext, ciphertext, tag, aad);
             }
@@ -130,12 +131,14 @@ namespace CerbiStream.Encryption
             var nonce = Convert.FromBase64String(envelope.Nonce ?? throw new CryptographicException("Missing nonce."));
             var ciphertext = Convert.FromBase64String(envelope.Ciphertext);
             var tag = Convert.FromBase64String(envelope.Tag ?? throw new CryptographicException("Missing tag."));
+            if (tag.Length != 16)
+                throw new CryptographicException("AES-GCM tag must be 16 bytes.");
             var plaintext = new byte[ciphertext.Length];
             var aad = envelope.BuildAssociatedData();
 
             try
             {
-                using var aes = new AesGcm(dek, tag.Length);
+                using var aes = new AesGcm(dek, 16);
                 aes.Decrypt(nonce, ciphertext, tag, plaintext, aad);
             }
             finally

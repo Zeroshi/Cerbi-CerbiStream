@@ -48,6 +48,10 @@ builder.Logging.AddCerbiStream(o => o
     .WithEncryptionKey(key));
 ```
 
+### Where encryption applies today
+
+Payload encryption/signing run on the **queue `Logging` API** path (`CerbiClientLogging.Implementations.Logging`) and encrypted file rotation. The MEL `ILogger` / governance wrap-all path (`AddCerbiStream`) redacts and forwards to sinks; it does **not** currently encrypt console/sink output. Use the queue logging API (or file rotation with `IEncryption`) when you need encrypted payloads.
+
 ## Hybrid key encapsulation (opt-in)
 
 ```csharp

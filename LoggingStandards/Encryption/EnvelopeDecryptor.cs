@@ -1,4 +1,3 @@
-using CerbiClientLogging.Interfaces;
 using System;
 using System.Security.Cryptography;
 using System.Text;
@@ -37,10 +36,17 @@ namespace CerbiStream.Encryption
 
                 if (string.Equals(envelope.ContentEncryption, CryptoAlgorithms.Aes256Gcm, StringComparison.Ordinal))
                 {
-                    var gcm = _keyEncapsulation != null
-                        ? new Aes256GcmEncryption(_keyEncapsulation)
-                        : new Aes256GcmEncryption(_aes256Key ?? throw new CryptographicException("AES-256 key required."));
-                    return gcm.Decrypt(payload);
+                    var usesWrap = !string.Equals(envelope.KeyWrap, CryptoAlgorithms.KeyWrapNone, StringComparison.Ordinal);
+                    if (usesWrap)
+                    {
+                        if (_keyEncapsulation is null)
+                            throw new CryptographicException("Envelope uses key wrap but no IKeyEncapsulation was configured.");
+                        return new Aes256GcmEncryption(_keyEncapsulation).Decrypt(payload);
+                    }
+
+                    if (_aes256Key is null)
+                        throw new CryptographicException("AES-256 key required for kw=none envelope.");
+                    return new Aes256GcmEncryption(_aes256Key).Decrypt(payload);
                 }
 
                 if (string.Equals(envelope.ContentEncryption, CryptoAlgorithms.Aes128CbcPkcs7, StringComparison.Ordinal))
@@ -49,7 +55,6 @@ namespace CerbiStream.Encryption
                 throw new CryptographicException($"Unsupported content encryption: {envelope.ContentEncryption}");
             }
 
-            // Legacy: raw Base64 CBC ciphertext
             if (_legacyKey == null || _legacyIv == null)
                 throw new CryptographicException("Legacy AES-CBC payload requires legacy key and IV.");
 
