@@ -16,7 +16,17 @@ dotnet add package Microsoft.Extensions.Hosting
 
 `Cerbi.Governance.Runtime` is already a dependency of CerbiStream; you do not need to add it separately for the default path.
 
-If you are developing this repository, reference `LoggingStandards/CerbiStream.csproj` instead of the NuGet package.
+Optional destination packages (same version as core), or one metapackage:
+
+```bash
+dotnet add package CerbiStream.All
+# or: CerbiStream.Aws / .Azure / .Gcp / .RabbitMQ / .Datadog /
+#     .ApplicationInsights / .OpenTelemetry / .SqlServer
+```
+
+See [MIGRATION-3.0.md](MIGRATION-3.0.md) and [DEPENDENCY-SPLIT.md](DEPENDENCY-SPLIT.md).
+
+If you are developing this repository, reference `LoggingStandards/CerbiStream.csproj` (and the add-on projects under `Addons/`) instead of the NuGet package.
 
 ## 2) One-line setup (recommended)
 
@@ -49,7 +59,7 @@ var app = builder.Build();
 app.Run();
 ```
 
-`AddCerbiStream()` enables governance by default, creates `cerbi_governance.json` if missing, and **wraps every registered `ILoggerProvider`** (**2.1.0+**) so Host defaults and your sinks keep flowing while PII is redacted. Exclude a sink with `WithUngovernedProvider<T>()` — see [CHANGELOG migration](../CHANGELOG.md#migration-from-20x).
+`AddCerbiStream()` enables governance by default, creates `cerbi_governance.json` if missing, and **wraps every registered `ILoggerProvider`** so Host defaults and your sinks keep flowing while PII is redacted. Exclude a sink with `WithUngovernedProvider<T>()` — see [MIGRATION-3.0.md](MIGRATION-3.0.md).
 
 ## 3) Production sinks
 

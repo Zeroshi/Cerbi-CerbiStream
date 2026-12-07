@@ -5,6 +5,7 @@
     <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
@@ -28,8 +29,16 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Link to logging library -->
+    <!-- Core + every add-on so existing destination tests keep compiling -->
     <ProjectReference Include="..\LoggingStandards\CerbiStream.csproj" />
+    <ProjectReference Include="..\Addons\CerbiStream.Aws\CerbiStream.Aws.csproj" />
+    <ProjectReference Include="..\Addons\CerbiStream.Azure\CerbiStream.Azure.csproj" />
+    <ProjectReference Include="..\Addons\CerbiStream.Gcp\CerbiStream.Gcp.csproj" />
+    <ProjectReference Include="..\Addons\CerbiStream.RabbitMQ\CerbiStream.RabbitMQ.csproj" />
+    <ProjectReference Include="..\Addons\CerbiStream.Datadog\CerbiStream.Datadog.csproj" />
+    <ProjectReference Include="..\Addons\CerbiStream.ApplicationInsights\CerbiStream.ApplicationInsights.csproj" />
+    <ProjectReference Include="..\Addons\CerbiStream.OpenTelemetry\CerbiStream.OpenTelemetry.csproj" />
+    <ProjectReference Include="..\Addons\CerbiStream.SqlServer\CerbiStream.SqlServer.csproj" />
   </ItemGroup>
 
 </Project>

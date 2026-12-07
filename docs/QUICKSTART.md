@@ -24,11 +24,12 @@ Console apps: `dotnet add package Microsoft.Extensions.Hosting`, then use `Host.
 **That's it!** You now have:
 - ✅ PII protection for default forbidden fields (`password`, `ssn`, `creditCard`, `secret`, `token`, `apiKey`)
 - ✅ Governance policy auto-generated (`cerbi_governance.json`)
-- ✅ **Every registered logger provider is wrapped** so Host defaults and your sinks keep flowing and are redacted (**2.1.0**)
-- ✅ No Service Bus / scoring network calls unless you configure a real queue
+- ✅ **Every registered logger provider is wrapped** so Host defaults and your sinks keep flowing and are redacted
+- ✅ No Service Bus / scoring network calls unless you configure a real queue (and reference `CerbiStream.Azure`)
 - ✅ Environment-variable overrides when `CERBISTREAM_*` is set
+- ✅ Lean core NuGet — cloud SDKs are optional add-ons
 
-**Migration (≤2.0.x → 2.1.0):** `AddCerbiStream` no longer clears siblings — it wraps them. Keep `AddConsole` / Seq / App Insights as usual. For an intentional ungoverned sink use `WithUngovernedProvider<T>()`. See [CHANGELOG migration](../CHANGELOG.md#migration-from-20x).
+**Migration (≤2.0.x → 3.0.0):** `AddCerbiStream` wraps siblings (does not clear them). Cloud destinations moved to add-on packages — install `CerbiStream.All` or pick add-ons. See [MIGRATION-3.0.md](MIGRATION-3.0.md).
 
 ## 📝 Usage
 

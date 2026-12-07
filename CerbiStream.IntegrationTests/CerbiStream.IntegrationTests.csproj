@@ -12,8 +12,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Direct project reference to CerbiStream -->
     <ProjectReference Include="..\LoggingStandards\CerbiStream.csproj" />
+    <ProjectReference Include="..\Addons\CerbiStream.ApplicationInsights\CerbiStream.ApplicationInsights.csproj" />
+    <ProjectReference Include="..\Addons\CerbiStream.Azure\CerbiStream.Azure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

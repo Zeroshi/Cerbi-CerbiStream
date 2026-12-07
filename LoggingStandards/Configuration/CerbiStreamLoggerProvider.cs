@@ -23,9 +23,9 @@ namespace CerbiStream.Configuration
             if (_ownsAsyncConsole)
                 ConsoleLogWriter.AddRef();
 
-            // Create ScoringService only when queue sending is enabled and a real Service Bus
-            // connection string was supplied. Default placeholder hosts (e.g. "localhost") must
-            // not spin up a flusher or emit "dropping N events" noise.
+            // Create scoring only when queue sending is enabled, a real Service Bus connection
+            // string was supplied, and CerbiStream.Azure (or another factory registrant) is present.
+            // Default placeholder hosts (e.g. "localhost") must not spin up a flusher.
             var hasServiceBus = !_options.DisableQueueSending
                 && !string.IsNullOrWhiteSpace(_options.QueueHost)
                 && _options.QueueHost.IndexOf("Endpoint=", StringComparison.OrdinalIgnoreCase) >= 0
@@ -43,7 +43,7 @@ namespace CerbiStream.Configuration
                     ConnectionString = _options.QueueHost,
                     QueueName = _options.QueueName ?? "cerbishield.log-scoring"
                 };
-                _ScoringService = new ScoringService(shippingOptions, sbOptions);
+                _ScoringService = ScoringServiceFactory.TryCreate(shippingOptions, sbOptions);
             }
         }
 

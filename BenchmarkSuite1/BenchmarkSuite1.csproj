@@ -5,6 +5,7 @@
     <!-- Change to a class library so external runners can discover and run benchmarks without a Main() -->
     <OutputType>Exe</OutputType>
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>

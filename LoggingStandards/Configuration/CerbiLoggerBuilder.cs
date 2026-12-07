@@ -1,14 +1,17 @@
-﻿using CerberClientLogging.Classes.Queues;
-using CerbiClientLogging.Classes;
+﻿using CerbiClientLogging.Classes;
 using CerbiClientLogging.Classes.Queues;
 using CerbiClientLogging.Implementations;
 using CerbiClientLogging.Interfaces;
 using CerbiClientLogging.Interfaces.SendMessage;
 using CerbiStream.Logging.Configuration;
-using CerbiStream.Storage;
 using System;
 using System.Collections.Generic;
 
+/// <summary>
+/// Fluent builder for the legacy queue-backed <see cref="Logging"/> helper.
+/// Cloud destinations live in add-on packages (CerbiStream.Aws, CerbiStream.Azure, …);
+/// call those packages' <c>Use*</c> extension methods, which use <see cref="WithQueueSender"/>.
+/// </summary>
 public class CerbiLoggerBuilder
 {
     private ISendMessage? _queue;
@@ -17,55 +20,18 @@ public class CerbiLoggerBuilder
 
     private CerbiStreamOptions _options = new CerbiStreamOptions();
 
-    public CerbiLoggerBuilder UseRabbitMQ(string host, string queueName)
+    /// <summary>
+    /// Sets the queue/storage sender used by <see cref="Build"/>. Prefer add-on extension methods
+    /// such as <c>UseAwsSqs</c> / <c>UseAzureServiceBus</c> which call this helper.
+    /// </summary>
+    public CerbiLoggerBuilder WithQueueSender(ISendMessage sender, string queueType, string host, string name)
     {
-        _queue = new RabbitMessageQueue(host, queueName);
-        _options.WithQueue("RabbitMQ", host, queueName);
+        _queue = sender ?? throw new ArgumentNullException(nameof(sender));
+        _options.WithQueue(queueType, host, name);
         return this;
     }
 
-    public CerbiLoggerBuilder UseAzureServiceBus(string connectionString, string queueName)
-    {
-        _queue = new AzureServiceBusQueue(connectionString, queueName);
-        _options.WithQueue("AzureServiceBus", connectionString, queueName);
-        return this;
-    }
-
-    public CerbiLoggerBuilder UseAzureQueue(string connectionString, string queueName)
-    {
-        _queue = new AzureQueues(connectionString, queueName);
-        _options.WithQueue("AzureQueue", connectionString, queueName);
-        return this;
-    }
-
-    public CerbiLoggerBuilder UseKafka(string bootstrapServers, string topic)
-    {
-        _queue = new KafkaStream(bootstrapServers, topic);
-        _options.WithQueue("Kafka", bootstrapServers, topic);
-        return this;
-    }
-
-    public CerbiLoggerBuilder UseAwsSqs(string accessKey, string secretKey, string region, string queueUrl)
-    {
-        _queue = new AwsSqsQueue(accessKey, secretKey, region, queueUrl);
-        _options.WithQueue("AWS_SQS", region, queueUrl);
-        return this;
-    }
-
-    public CerbiLoggerBuilder UseAwsKinesis(string accessKey, string secretKey, string region, string streamName)
-    {
-        _queue = new AWSKinesisStream(accessKey, secretKey, region, streamName);
-        _options.WithQueue("AWS_Kinesis", region, streamName);
-        return this;
-    }
-
-    public CerbiLoggerBuilder UseGooglePubSub(string projectId, string topicId)
-    {
-        _queue = new GooglePubSubQueue(projectId, topicId);
-        _options.WithQueue("GooglePubSub", projectId, topicId);
-        return this;
-    }
-
+    /// <summary>HTTP endpoint sender (stays in core — no cloud SDK).</summary>
     public CerbiLoggerBuilder UseHttp(string endpoint, Dictionary<string, string>? headers = null)
     {
         _queue = new HttpMessageSender(endpoint, headers);
@@ -73,65 +39,11 @@ public class CerbiLoggerBuilder
         return this;
     }
 
-    public CerbiLoggerBuilder UseBlobStorage(string connectionString, string containerName)
+    /// <summary>Kafka CLI stub (stays in core — no Confluent/cloud SDK package reference).</summary>
+    public CerbiLoggerBuilder UseKafka(string bootstrapServers, string topic)
     {
-        _queue = new BlobStorageSender(connectionString, containerName);
-        _options.WithQueue("AzureBlob", connectionString, containerName);
-        return this;
-    }
-
-    public CerbiLoggerBuilder UseS3(Amazon.S3.IAmazonS3 s3Client, string bucketName)
-    {
-        _queue = new S3StorageSender(s3Client, bucketName);
-        _options.WithQueue("AWS_S3", "IAM", bucketName);
-        return this;
-    }
-
-    public CerbiLoggerBuilder UseGcs(Google.Cloud.Storage.V1.StorageClient gcsClient, string bucketName)
-    {
-        _queue = new GcsStorageSender(gcsClient, bucketName);
-        _options.WithQueue("GCP_GCS", "IAM", bucketName);
-        return this;
-    }
-
-    // ✅ Platform Presets
-
-    public CerbiLoggerBuilder UseAzurePlatform(string queueConnectionString, string queueName, string blobConnectionString, string blobContainer, bool useQueue = true, bool useBlob = true)
-    {
-        if (useQueue)
-        {
-            UseAzureServiceBus(queueConnectionString, queueName);
-        }
-        if (useBlob)
-        {
-            UseBlobStorage(blobConnectionString, blobContainer);
-        }
-        return this;
-    }
-
-    public CerbiLoggerBuilder UseAwsPlatform(string accessKey, string secretKey, string region, string queueUrl, Amazon.S3.IAmazonS3 s3Client, string bucketName, bool useQueue = true, bool useS3 = true)
-    {
-        if (useQueue)
-        {
-            UseAwsSqs(accessKey, secretKey, region, queueUrl);
-        }
-        if (useS3)
-        {
-            UseS3(s3Client, bucketName);
-        }
-        return this;
-    }
-
-    public CerbiLoggerBuilder UseGcpPlatform(string projectId, string topicId, Google.Cloud.Storage.V1.StorageClient gcsClient, string bucketName, bool useQueue = true, bool useGcs = true)
-    {
-        if (useQueue)
-        {
-            UseGooglePubSub(projectId, topicId);
-        }
-        if (useGcs)
-        {
-            UseGcs(gcsClient, bucketName);
-        }
+        _queue = new KafkaStream(bootstrapServers, topic);
+        _options.WithQueue("Kafka", bootstrapServers, topic);
         return this;
     }
 
@@ -159,5 +71,4 @@ public class CerbiLoggerBuilder
             throw new InvalidOperationException("A queue must be selected before building the logger.");
         return new Logging(_queue, jsonConverter, encryption, _options);
     }
-
 }

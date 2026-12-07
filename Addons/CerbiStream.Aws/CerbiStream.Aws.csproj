@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+    <IsPackable>true</IsPackable>
+    <GenerateDocumentationFile>True</GenerateDocumentationFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <NoWarn>1591;0105;0618;CA2255</NoWarn>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+
+    <Title>CerbiStream.Aws</Title>
+    <Description>AWS destinations for CerbiStream: SQS, Kinesis, S3, and CloudWatch Logs telemetry under governance.</Description>
+    <PackageTags>CerbiStream; AWS; SQS; Kinesis; S3; CloudWatch; Logging; Governance</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\LoggingStandards\CerbiStream.csproj" />
+    <PackageReference Include="AWSSDK.CloudWatchLogs" Version="4.0.14.5" />
+    <PackageReference Include="AWSSDK.Kinesis" Version="4.0.8" />
+    <PackageReference Include="AWSSDK.S3" Version="4.0.7" />
+    <PackageReference Include="AWSSDK.SQS" Version="4.0.2.14" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

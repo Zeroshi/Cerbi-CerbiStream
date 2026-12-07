@@ -147,7 +147,8 @@ namespace CerbiStream.Configuration
                 && LooksLikeServiceBusConnectionString(options.QueueHost);
             var scoringEnabled = !string.IsNullOrWhiteSpace(tenantIdFromConfig) || hasServiceBusQueue;
 
-            // Register ScoringService only when a real Service Bus connection string is configured.
+            // Register scoring only when a real Service Bus connection string is configured and
+            // CerbiStream.Azure (or another ScoringServiceFactory registrant) is referenced.
             if (scoringEnabled && hasServiceBusQueue)
             {
                 builder.Services.AddSingleton<Scoring.IScoringService>(sp =>
@@ -159,7 +160,10 @@ namespace CerbiStream.Configuration
                         ConnectionString = options.QueueHost,
                         QueueName = options.QueueName ?? "cerbishield.log-scoring"
                     };
-                    return new Scoring.ScoringService(scoringOptions, sbOptions);
+                    return Scoring.ScoringServiceFactory.TryCreate(scoringOptions, sbOptions)
+                        ?? throw new InvalidOperationException(
+                            "Service Bus scoring requires the CerbiStream.Azure package (or CerbiStream.All). " +
+                            "Install it so ScoringServiceFactory can create the shipper.");
                 });
             }
             else if (!string.IsNullOrWhiteSpace(tenantIdFromConfig) && !hasServiceBusQueue)
