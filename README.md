@@ -35,8 +35,9 @@ dotnet add package Microsoft.Extensions.Hosting
 What that one line does:
 
 - Enables developer-mode governance with a default `cerbi_governance.json` (created under the app base directory if missing)
-- **Wraps every registered `ILoggerProvider`** (Host defaults, `AddConsole`, Seq, App Insights, file fallback, custom sinks) so output keeps flowing and is redacted — **behavior change in 2.1.0**; see [CHANGELOG migration](CHANGELOG.md#migration-from-20x)
+- **Wraps every registered `ILoggerProvider`** (Host defaults, `AddConsole`, Seq, App Insights, file fallback, custom sinks) so output keeps flowing and is redacted — see [CHANGELOG](CHANGELOG.md) / [MIGRATION-3.0](docs/MIGRATION-3.0.md)
 - Does **not** clear your providers or open Service Bus / other network connections unless you configure a real queue
+- **Lean core:** no AWS/Azure/GCP/RabbitMQ/Datadog/App Insights/OpenTelemetry/SqlClient PackageReferences — add those via optional packages
 
 Intentionally ungoverned sink:
 
@@ -44,7 +45,22 @@ Intentionally ungoverned sink:
 builder.Logging.AddCerbiStream(o => o.WithUngovernedProvider<ConsoleLoggerProvider>());
 ```
 
-Cloud SDKs (AWS/Azure/GCP/…) still ship in the single package but are only constructed when configured; a future optional split is sketched in [docs/DEPENDENCY-SPLIT.md](docs/DEPENDENCY-SPLIT.md).
+### Optional destinations (3.0.0+)
+
+```bash
+dotnet add package CerbiStream.Aws                 # SQS, Kinesis, S3, CloudWatch
+dotnet add package CerbiStream.Azure               # Service Bus, Queues, Blobs, scoring
+dotnet add package CerbiStream.Gcp                 # Pub/Sub, GCS, Stackdriver
+dotnet add package CerbiStream.RabbitMQ
+dotnet add package CerbiStream.Datadog
+dotnet add package CerbiStream.ApplicationInsights
+dotnet add package CerbiStream.OpenTelemetry
+dotnet add package CerbiStream.SqlServer
+# or everything:
+dotnet add package CerbiStream.All
+```
+
+Decision record: [docs/DEPENDENCY-SPLIT.md](docs/DEPENDENCY-SPLIT.md). Migration: [docs/MIGRATION-3.0.md](docs/MIGRATION-3.0.md).
 
 Example console output shape:
 
@@ -150,6 +166,8 @@ Working sample API (separate repo): https://github.com/Zeroshi/Cerbistream.Gover
 
 - [Quickstart](docs/QUICKSTART.md)
 - [Installation](docs/INSTALLATION.md)
+- [Migration 3.0](docs/MIGRATION-3.0.md)
+- [Dependency split (ADR)](docs/DEPENDENCY-SPLIT.md)
 - [Production checklist](docs/README-PRODUCTION.md)
 - [Structured redaction contract](docs/structured-redaction-contract.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)

@@ -51,7 +51,6 @@ jobs:
       - name: Generate coverage report
         run: |
           export PATH="$HOME/.dotnet/tools:$PATH"
-          # find cobertura xml produced by coverlet
           cov=$(find . -type f -name "coverage.cobertura.xml" | head -n1)
           echo "Found coverage file: $cov"
           if [ -z "$cov" ]; then echo "Coverage file not found"; exit 1; fi
@@ -83,27 +82,43 @@ jobs:
               sys.exit(1)
           " "$cov"
 
-      - name: Pack CerbiStream package
+      - name: Pack all CerbiStream packages
         run: |
-          dotnet pack "LoggingStandards/CerbiStream.csproj" \
-            --configuration Release \
-            --no-build \
-            --output artifacts/nupkgs
+          mkdir -p artifacts/nupkgs
+          for proj in \
+            LoggingStandards/CerbiStream.csproj \
+            Addons/CerbiStream.Aws/CerbiStream.Aws.csproj \
+            Addons/CerbiStream.Azure/CerbiStream.Azure.csproj \
+            Addons/CerbiStream.Gcp/CerbiStream.Gcp.csproj \
+            Addons/CerbiStream.RabbitMQ/CerbiStream.RabbitMQ.csproj \
+            Addons/CerbiStream.Datadog/CerbiStream.Datadog.csproj \
+            Addons/CerbiStream.ApplicationInsights/CerbiStream.ApplicationInsights.csproj \
+            Addons/CerbiStream.OpenTelemetry/CerbiStream.OpenTelemetry.csproj \
+            Addons/CerbiStream.SqlServer/CerbiStream.SqlServer.csproj \
+            Addons/CerbiStream.All/CerbiStream.All.csproj
+          do
+            dotnet pack "$proj" \
+              --configuration Release \
+              --no-build \
+              --output artifacts/nupkgs
+          done
+          ls -la artifacts/nupkgs
 
-      - name: Validate CerbiStream package dependencies
+      - name: Validate CerbiStream core package dependencies
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          packages=(artifacts/nupkgs/CerbiStream*.2.1.0.nupkg)
+          packages=(artifacts/nupkgs/CerbiStream.3.0.0.nupkg)
           if [ "${#packages[@]}" -ne 1 ]; then
-            echo "Expected exactly one CerbiStream 2.1.0 nupkg, found ${#packages[@]}"
+            echo "Expected exactly one CerbiStream 3.0.0 nupkg, found ${#packages[@]}"
             printf '%s\n' artifacts/nupkgs/* || true
             exit 1
           fi
 
           package="${packages[0]}"
           echo "Validating package: $package"
+          rm -rf artifacts/package-validation
           mkdir -p artifacts/package-validation
           unzip -q -o "$package" -d artifacts/package-validation
           nuspec=$(find artifacts/package-validation -maxdepth 1 -name "*.nuspec" | head -n1)
@@ -129,11 +144,19 @@ jobs:
               'Cerbi.Governance.Core': '2.2.37',
               'CerbiShield.Contracts': '1.3.1',
           }
+          forbidden_fragments = (
+              'AWSSDK', 'Azure.Messaging', 'Azure.Storage', 'Google.Cloud',
+              'RabbitMQ', 'Datadog', 'ApplicationInsights', 'SqlClient', 'OpenTelemetry',
+          )
           failures = []
           for package_id, version in expected.items():
               actual = deps.get(package_id)
               if actual != version:
                   failures.append(f'{package_id}: expected {version}, found {actual}')
+
+          for package_id in deps:
+              if any(f in package_id for f in forbidden_fragments):
+                  failures.append(f'forbidden dependency present in core: {package_id}')
 
           if failures:
               print('Package dependency validation failed:')
@@ -141,13 +164,13 @@ jobs:
                   print(f' - {failure}')
               sys.exit(1)
 
-          print('Package dependency validation passed.')
+          print(f'Package dependency validation passed ({len(deps)} unique deps, no cloud SDKs).')
           PY
 
-      - name: Upload CerbiStream package
+      - name: Upload CerbiStream packages
         uses: actions/upload-artifact@v4
         with:
-          name: cerbistream-package
+          name: cerbistream-packages
           path: artifacts/nupkgs/*.nupkg
 
       - name: Upload test results

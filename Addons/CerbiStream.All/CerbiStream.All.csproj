@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <NoWarn>NU5128;NU5123;CA2255</NoWarn>
+    <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+    <IsPackable>true</IsPackable>
+    <Title>CerbiStream.All</Title>
+    <Description>
+      Metapackage that references CerbiStream core plus every official destination add-on
+      (AWS, Azure, GCP, RabbitMQ, Datadog, Application Insights, OpenTelemetry, SqlServer).
+      Use this when upgrading from CerbiStream 2.0.x and you need the previous full dependency surface.
+    </Description>
+    <PackageTags>CerbiStream; Metapackage; Logging; Governance</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- Suppress empty lib folder warning for metapackage -->
+    <SuppressDependenciesWhenPacking>false</SuppressDependenciesWhenPacking>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\LoggingStandards\CerbiStream.csproj" PrivateAssets="none" />
+    <ProjectReference Include="..\CerbiStream.Aws\CerbiStream.Aws.csproj" PrivateAssets="none" />
+    <ProjectReference Include="..\CerbiStream.Azure\CerbiStream.Azure.csproj" PrivateAssets="none" />
+    <ProjectReference Include="..\CerbiStream.Gcp\CerbiStream.Gcp.csproj" PrivateAssets="none" />
+    <ProjectReference Include="..\CerbiStream.RabbitMQ\CerbiStream.RabbitMQ.csproj" PrivateAssets="none" />
+    <ProjectReference Include="..\CerbiStream.Datadog\CerbiStream.Datadog.csproj" PrivateAssets="none" />
+    <ProjectReference Include="..\CerbiStream.ApplicationInsights\CerbiStream.ApplicationInsights.csproj" PrivateAssets="none" />
+    <ProjectReference Include="..\CerbiStream.OpenTelemetry\CerbiStream.OpenTelemetry.csproj" PrivateAssets="none" />
+    <ProjectReference Include="..\CerbiStream.SqlServer\CerbiStream.SqlServer.csproj" PrivateAssets="none" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

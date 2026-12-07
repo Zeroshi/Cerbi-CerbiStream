@@ -6,6 +6,7 @@ using System.Text;
 using CerbiStream.Configuration;
 using CerbiStream.GovernanceRuntime.Governance;
 using CerbiStream.Logging.Configuration;
+using CerbiStream.Azure.Scoring;
 using CerbiStream.Scoring;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

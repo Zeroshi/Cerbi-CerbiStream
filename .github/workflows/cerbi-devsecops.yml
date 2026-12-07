@@ -21,11 +21,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Use the known main project path directly
-      - name: Set Project Path
-        run: echo "PROJECT_PATH=./LoggingStandards/CerbiStream.csproj" >> $GITHUB_ENV
-
-      # Pushes get a CI-only build version. Published releases use the release tag.
       - name: Set Version
         shell: bash
         run: |
@@ -33,14 +28,16 @@ jobs:
             VERSION="${{ github.event.release.tag_name }}"
             VERSION="${VERSION#v}"
           else
-            VERSION="2.0.${{ github.run_number }}"
+            VERSION="3.0.${{ github.run_number }}-ci"
           fi
           echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: |
+            8.0.x
+            10.0.x
 
       - name: Cache NuGet
         uses: actions/cache@v4
@@ -51,13 +48,13 @@ jobs:
             nuget-${{ runner.os }}-
 
       - name: Restore
-        run: dotnet restore
+        run: dotnet restore CerbiStream.sln
 
       - name: Build
-        run: dotnet build --configuration Release --no-restore /p:Version=${{ env.VERSION }}
+        run: dotnet build CerbiStream.sln --configuration Release --no-restore /p:Version=${{ env.VERSION }}
 
       - name: Test (with coverage)
-        run: dotnet test --configuration Release --no-build --collect:"XPlat Code Coverage" --logger "trx"
+        run: dotnet test CerbiStream--UnitTests/UnitTests.csproj --configuration Release --no-build --collect:"XPlat Code Coverage" --logger "trx"
 
       # SonarCloud scan (requires SONAR_TOKEN secret)
       - name: SonarCloud Scan
@@ -83,14 +80,32 @@ jobs:
         with:
           args: --org=${{ secrets.SNYK_ORG_ID }} --severity-threshold=high
 
-      - name: Pack NuGet Package
+      - name: Pack all NuGet packages
         if: github.event_name == 'release'
-        run: dotnet pack "$PROJECT_PATH" --configuration Release --no-build --output "${{ github.workspace }}/nupkgs" /p:PackageVersion=${{ env.VERSION }}
+        run: |
+          mkdir -p "${{ github.workspace }}/nupkgs"
+          for proj in \
+            LoggingStandards/CerbiStream.csproj \
+            Addons/CerbiStream.Aws/CerbiStream.Aws.csproj \
+            Addons/CerbiStream.Azure/CerbiStream.Azure.csproj \
+            Addons/CerbiStream.Gcp/CerbiStream.Gcp.csproj \
+            Addons/CerbiStream.RabbitMQ/CerbiStream.RabbitMQ.csproj \
+            Addons/CerbiStream.Datadog/CerbiStream.Datadog.csproj \
+            Addons/CerbiStream.ApplicationInsights/CerbiStream.ApplicationInsights.csproj \
+            Addons/CerbiStream.OpenTelemetry/CerbiStream.OpenTelemetry.csproj \
+            Addons/CerbiStream.SqlServer/CerbiStream.SqlServer.csproj \
+            Addons/CerbiStream.All/CerbiStream.All.csproj
+          do
+            dotnet pack "$proj" --configuration Release --no-build --output "${{ github.workspace }}/nupkgs" /p:PackageVersion=${{ env.VERSION }}
+          done
 
-      - name: Verify NuGet Package Exists
+      - name: Verify NuGet packages exist
         if: github.event_name == 'release'
         run: |
           ls -l "${{ github.workspace }}/nupkgs/"*.nupkg || (echo "No NuGet packages found!" && exit 1)
+          count=$(ls -1 "${{ github.workspace }}/nupkgs/"CerbiStream*.nupkg | grep -v snupkg | wc -l)
+          echo "Packed $count CerbiStream*.nupkg files"
+          test "$count" -ge 10
 
       # Fail fast if the NuGet API key is missing on a release.
       - name: Test NuGet API Key
