@@ -2,6 +2,10 @@
 
 Use this file to track changes between releases.
 
+## 3.0.1 - 2026-12-07
+- Fix: `CerbiStream.All` sets `IncludeSymbols=false` so empty snupkg is not pushed (NuGet 400).
+- Release push loops each `.nupkg` with `--skip-duplicate`.
+
 ## 3.0.0 - 2026-12-07
 - **Package split:** lean `CerbiStream` core + optional add-ons (`Aws`, `Azure`, `Gcp`, `RabbitMQ`, `Datadog`, `ApplicationInsights`, `OpenTelemetry`, `SqlServer`) and `CerbiStream.All` metapackage. See `docs/DEPENDENCY-SPLIT.md` and `docs/MIGRATION-3.0.md`.
 - Includes unreleased 2.1.0 wrap-all behavior: governed `AddCerbiStream` wraps every `ILoggerProvider` (does not clear siblings).

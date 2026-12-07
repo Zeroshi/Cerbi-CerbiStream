@@ -3,6 +3,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
+## [3.0.1] - 2026-12-07
+
+### Fixed
+- `CerbiStream.All` metapackage no longer emits an empty `.snupkg` (`IncludeSymbols=false`), which caused NuGet push to fail with `400 The package does not contain any symbol (.pdb) files`.
+- Release workflow pushes each `.nupkg` individually with `--skip-duplicate` so partial publishes can be completed safely.
+
 ## [3.0.0] - 2026-12-07
 
 ### Breaking

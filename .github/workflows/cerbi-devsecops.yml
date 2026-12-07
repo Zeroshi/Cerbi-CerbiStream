@@ -121,4 +121,21 @@ jobs:
 
       - name: Push to NuGet
         if: github.event_name == 'release'
-        run: dotnet nuget push "${{ github.workspace }}/nupkgs/*.nupkg" --api-key "${{ secrets.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=("${{ github.workspace }}/nupkgs/"*.nupkg)
+          if [ "${#packages[@]}" -eq 0 ]; then
+            echo "No .nupkg files to push"
+            exit 1
+          fi
+          # Push one package at a time so a single failure is identifiable.
+          # --skip-duplicate keeps re-runs / partial prior publishes safe.
+          for pkg in "${packages[@]}"; do
+            echo "Pushing $(basename "$pkg")"
+            dotnet nuget push "$pkg" \
+              --api-key "${{ secrets.NUGET_API_KEY }}" \
+              --source https://api.nuget.org/v3/index.json \
+              --skip-duplicate
+          done
