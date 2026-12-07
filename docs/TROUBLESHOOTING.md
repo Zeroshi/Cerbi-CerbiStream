@@ -9,10 +9,10 @@ This guide lists common issues and resolutions for both developers and operators
 
 ## Runtime issues
 - Governance not applied / PII still visible in console
- - Prefer `builder.Logging.AddCerbiStream()` (clears sibling providers and wires a governed console)
- - If you call `AddConsole()` / Serilog / App Insights as **siblings**, those sinks receive the original ungoverned state
- - Put destinations behind `WithInnerFactoryProvider` or `AddCerbiGovernanceRuntime(innerFactory, ...)`
+ - Prefer `builder.Logging.AddCerbiStream()` (**2.1.0+** wraps every registered provider)
+ - Check you did not call `WithUngovernedProvider<T>()` for that sink
  - Verify profile name and policy path (`CERBI_GOVERNANCE_PATH` or app base directory)
+ - Upgrading from ≤2.0.x? See [CHANGELOG migration](../CHANGELOG.md#migration-from-20x)
 
 - Redaction not happening
  - Field might not be listed in `disallowedFields` or marked `Forbidden` under `fieldSeverities`

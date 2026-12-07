@@ -95,9 +95,9 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          packages=(artifacts/nupkgs/CerbiStream*.2.0.8.nupkg)
+          packages=(artifacts/nupkgs/CerbiStream*.2.1.0.nupkg)
           if [ "${#packages[@]}" -ne 1 ]; then
-            echo "Expected exactly one CerbiStream 2.0.8 nupkg, found ${#packages[@]}"
+            echo "Expected exactly one CerbiStream 2.1.0 nupkg, found ${#packages[@]}"
             printf '%s\n' artifacts/nupkgs/* || true
             exit 1
           fi

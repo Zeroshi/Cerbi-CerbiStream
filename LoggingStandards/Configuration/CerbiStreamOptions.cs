@@ -177,6 +177,21 @@ namespace CerbiStream.Logging.Configuration
         public string GovernanceProfileName { get; private set; } = "default";
         public string? GovernanceConfigPath { get; private set; }
         public Func<ILoggerFactory>? InnerFactoryProvider { get; set; }
+
+        /// <summary>
+        /// Provider types excluded from governance wrapping (intentional ungoverned sinks).
+        /// </summary>
+        public System.Collections.Generic.IReadOnlyCollection<System.Type> UngovernedProviderTypes => _ungovernedProviderTypes;
+
+        private readonly System.Collections.Generic.HashSet<System.Type> _ungovernedProviderTypes = new();
+
+        /// <summary>
+        /// Obsolete clear-siblings opt-out. Governance now wraps providers instead of clearing them.
+        /// Use <see cref="WithUngovernedProvider{TProvider}"/> for an intentional ungoverned sink.
+        /// </summary>
+        [System.Obsolete("AddCerbiStream no longer clears sibling providers; it wraps them. Use WithUngovernedProvider<T>() to exclude a sink from governance.")]
+        public bool PreserveSiblingProviders { get; private set; }
+
         public string? GovernanceSummaryEndpoint { get; private set; }
         public string? GovernanceSummaryApiKey { get; private set; }
         public string? GovernanceSummaryTenantId { get; private set; }
@@ -373,7 +388,8 @@ namespace CerbiStream.Logging.Configuration
 
         /// <summary>
         /// Enables or disables runtime governance validation and redaction.
-        /// When enabled, <c>AddCerbiStream</c> clears sibling MEL providers and routes through an inner factory.
+        /// When enabled, <c>AddCerbiStream</c> wraps every registered <see cref="ILoggerProvider"/> (use
+        /// <see cref="WithUngovernedProvider{TProvider}"/> to exclude a sink).
         /// </summary>
         public CerbiStreamOptions WithGovernanceChecks(bool enabled = true)
         {
@@ -419,13 +435,62 @@ namespace CerbiStream.Logging.Configuration
         }
 
         /// <summary>
-        /// Supplies the sink factory that receives already-governed log events.
-        /// Required for production sinks (Serilog, App Insights, OTel, etc.).
-        /// Without this, developer mode defaults to a governed console inner factory.
+        /// Legacy helper for <see cref="Microsoft.Extensions.Logging.CerbiGovernanceRuntimeExtensions.AddCerbiGovernanceRuntime"/>.
+        /// With <c>AddCerbiStream</c>, prefer registering sinks on the logging builder; they are wrapped automatically.
+        /// When set, the factory's providers are also registered and wrapped with the host providers.
         /// </summary>
         public CerbiStreamOptions WithInnerFactoryProvider(Func<ILoggerFactory> provider)
         {
             InnerFactoryProvider = provider;
+            return this;
+        }
+
+        /// <summary>
+        /// Excludes a provider type from governance wrapping. That sink receives original (ungoverned) events.
+        /// </summary>
+        /// <typeparam name="TProvider">Concrete <see cref="ILoggerProvider"/> type to leave ungoverned.</typeparam>
+        public CerbiStreamOptions WithUngovernedProvider<TProvider>()
+            where TProvider : ILoggerProvider
+        {
+            _ungovernedProviderTypes.Add(typeof(TProvider));
+            return this;
+        }
+
+        /// <summary>
+        /// Excludes a provider type from governance wrapping. That sink receives original (ungoverned) events.
+        /// </summary>
+        public CerbiStreamOptions WithUngovernedProvider(Type providerType)
+        {
+            if (providerType is null) throw new ArgumentNullException(nameof(providerType));
+            if (!typeof(ILoggerProvider).IsAssignableFrom(providerType))
+                throw new ArgumentException($"Type {providerType.FullName} does not implement ILoggerProvider.", nameof(providerType));
+            _ungovernedProviderTypes.Add(providerType);
+            return this;
+        }
+
+        /// <summary>
+        /// Returns true when <paramref name="provider"/> was opted out of governance wrapping.
+        /// </summary>
+        public bool IsUngovernedProvider(ILoggerProvider provider)
+        {
+            if (provider is null) return false;
+            var type = provider.GetType();
+            foreach (var excluded in _ungovernedProviderTypes)
+            {
+                if (excluded.IsAssignableFrom(type))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Obsolete. Governance wraps siblings instead of clearing them.
+        /// Use <see cref="WithUngovernedProvider{TProvider}"/> for intentional ungoverned sinks.
+        /// </summary>
+        [System.Obsolete("AddCerbiStream no longer clears sibling providers; it wraps them. Use WithUngovernedProvider<T>() to exclude a sink from governance.")]
+        public CerbiStreamOptions WithPreserveSiblingProviders(bool preserve = true)
+        {
+            PreserveSiblingProviders = preserve;
             return this;
         }
 
@@ -656,15 +721,14 @@ namespace CerbiStream.Logging.Configuration
 
         /// <summary>
         /// Production-ready configuration with full governance and enrichment.
-        /// Console output is off; wire real sinks with <see cref="WithInnerFactoryProvider"/>.
+        /// CerbiStream’s own console flag is off; register host sinks normally — they are wrapped.
         /// Queue/scoring stay inactive until <see cref="WithQueue"/> is given a real Azure Service Bus connection string
         /// (<c>Endpoint=sb://...</c>). Default <c>localhost</c> does not open network connections.
         /// </summary>
         /// <example>
         /// <code>
-        /// builder.Logging.AddCerbiStream(o => o
-        ///     .ForProduction()
-        ///     .WithInnerFactoryProvider(() => LoggerFactory.Create(b => b.AddConsole())));
+        /// builder.Logging.AddConsole();
+        /// builder.Logging.AddCerbiStream(o => o.ForProduction());
         /// </code>
         /// </example>
         public CerbiStreamOptions ForProduction()

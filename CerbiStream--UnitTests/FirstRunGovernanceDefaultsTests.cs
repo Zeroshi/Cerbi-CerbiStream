@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -38,7 +39,6 @@ public class FirstRunGovernanceDefaultsTests
             logger.LogInformation("User signup {email} {ssn}", "a@b.com", "111-11-1111");
             logger.LogInformation("Secrets {password} {token}", "hunter2", "sekret");
 
-            // Dispose flushes the governed console provider.
             host.Dispose();
 
             var text = capture.ToString();
@@ -56,8 +56,8 @@ public class FirstRunGovernanceDefaultsTests
         }
     }
 
-    [Fact(DisplayName = "Governed AddCerbiStream clears sibling providers that would bypass redaction")]
-    public void GovernedRegistration_ClearsSiblingProviders()
+    [Fact(DisplayName = "Governed AddCerbiStream keeps sibling console provider registrations")]
+    public void GovernedRegistration_KeepsSiblingProviderRegistrations()
     {
         var services = new ServiceCollection();
         services.AddLogging(builder =>
@@ -69,40 +69,26 @@ public class FirstRunGovernanceDefaultsTests
         using var sp = services.BuildServiceProvider();
         var providers = sp.GetServices<ILoggerProvider>().ToList();
 
-        Assert.Contains(providers, p => p.GetType().Name.Contains("Governance", StringComparison.Ordinal));
-        Assert.DoesNotContain(providers, p =>
+        Assert.Contains(providers, p =>
             p.GetType().FullName is { } name &&
             name.Contains("ConsoleLoggerProvider", StringComparison.Ordinal));
     }
 
-    [Fact(DisplayName = "Developer mode without explicit inner factory wires a console inner factory")]
-    public void DeveloperMode_DefaultsInnerFactory()
+    [Fact(DisplayName = "Provider registered after AddCerbiStream remains available in DI")]
+    public void ProviderRegisteredAfter_AddCerbiStream_Remains()
     {
         var services = new ServiceCollection();
-        services.AddLogging(builder => builder.AddCerbiStream(o => o.EnableDeveloperMode()));
+        services.AddLogging(builder =>
+        {
+            builder.AddCerbiStream(o => o.EnableDeveloperMode());
+            builder.AddConsole();
+        });
+
         using var sp = services.BuildServiceProvider();
-        var options = sp.GetRequiredService<CerbiStreamOptions>();
-        Assert.NotNull(options.InnerFactoryProvider);
-    }
+        var providers = sp.GetServices<ILoggerProvider>().ToList();
 
-    [Fact(DisplayName = "ForProduction without sinks emits actionable stderr guidance")]
-    public void ForProduction_WithoutInnerSinks_WritesGuidance()
-    {
-        var originalErr = Console.Error;
-        var capture = new StringBuilder();
-        Console.SetError(new StringWriter(capture));
-        try
-        {
-            var services = new ServiceCollection();
-            services.AddLogging(builder => builder.AddCerbiStream(o => o.ForProduction()));
-            using var sp = services.BuildServiceProvider();
-            _ = sp.GetServices<ILoggerProvider>().ToList();
-
-            Assert.Contains("WithInnerFactoryProvider", capture.ToString(), StringComparison.Ordinal);
-        }
-        finally
-        {
-            Console.SetError(originalErr);
-        }
+        Assert.Contains(providers, p =>
+            p.GetType().FullName is { } name &&
+            name.Contains("ConsoleLoggerProvider", StringComparison.Ordinal));
     }
 }

@@ -24,9 +24,11 @@ Console apps: `dotnet add package Microsoft.Extensions.Hosting`, then use `Host.
 **That's it!** You now have:
 - ✅ PII protection for default forbidden fields (`password`, `ssn`, `creditCard`, `secret`, `token`, `apiKey`)
 - ✅ Governance policy auto-generated (`cerbi_governance.json`)
-- ✅ **Governed** console output for development (sibling MEL providers are cleared so they cannot bypass redaction)
+- ✅ **Every registered logger provider is wrapped** so Host defaults and your sinks keep flowing and are redacted (**2.1.0**)
 - ✅ No Service Bus / scoring network calls unless you configure a real queue
 - ✅ Environment-variable overrides when `CERBISTREAM_*` is set
+
+**Migration (≤2.0.x → 2.1.0):** `AddCerbiStream` no longer clears siblings — it wraps them. Keep `AddConsole` / Seq / App Insights as usual. For an intentional ungoverned sink use `WithUngovernedProvider<T>()`. See [CHANGELOG migration](../CHANGELOG.md#migration-from-20x).
 
 ## 📝 Usage
 
@@ -55,11 +57,10 @@ builder.Logging.AddCerbiStream(); // Uses EnableDeveloperMode() automatically
 
 ### Production
 ```csharp
-builder.Logging.AddCerbiStream(o => o
-    .ForProduction()
-    .WithInnerFactoryProvider(() => LoggerFactory.Create(b => b.AddConsole())));
+builder.Logging.AddConsole(); // or your Seq / App Insights / Serilog providers
+builder.Logging.AddCerbiStream(o => o.ForProduction());
 ```
-`ForProduction()` turns console off and clears sibling providers. Always supply sinks via `WithInnerFactoryProvider`.
+`ForProduction()` turns CerbiStream’s own console flag off; your registered providers still receive governed output.
 
 ### Testing
 ```csharp
@@ -165,10 +166,10 @@ kubectl set env deployment/myapp CERBISTREAM_QUEUE_ENABLED=false
 ## 🔧 Custom Configuration
 
 ```csharp
+builder.Logging.AddConsole();
 builder.Logging.AddCerbiStream(options => options
     .ForProduction()
     .WithGovernanceProfile("myapp")
-    .WithInnerFactoryProvider(() => LoggerFactory.Create(b => b.AddConsole()))
     .WithQueueRetries(true, retryCount: 5)
     .WithAesEncryption());
 ```
@@ -177,11 +178,12 @@ builder.Logging.AddCerbiStream(options => options
 
 | Registration | Governed? |
 |--------------|-----------|
-| Default `AddCerbiStream()` (clears siblings, console as inner) | Yes |
-| Sinks via `WithInnerFactoryProvider` / `AddCerbiGovernanceRuntime` | Yes |
-| `builder.Logging.AddConsole()` **before/after** without clearing / wrapping | **No** — bypasses redaction |
+| Host defaults + `AddConsole` / Seq / App Insights / custom providers with `AddCerbiStream` | Yes (wrapped in 2.1.0+) |
+| `WithFileFallback` when governance is on | Yes |
+| `WithUngovernedProvider<T>()` | **No** — intentional bypass |
+| `AddCerbiGovernanceRuntime(innerFactory, …)` | Only the inner factory (API still clears host providers) |
 
-See [structured-redaction-contract.md](structured-redaction-contract.md).
+See [structured-redaction-contract.md](structured-redaction-contract.md) and [CHANGELOG migration](../CHANGELOG.md#migration-from-20x).
 
 ## 📁 Governance Policy (Auto-Generated)
 

@@ -2,8 +2,11 @@
 
 Use this file to track changes between releases.
 
-## 2.0.8 - 2026-12-07
-- First-run trustworthiness: governed `AddCerbiStream` clears sibling MEL providers and defaults to a governed console inner sink when console output is enabled.
+## 2.1.0 - 2026-12-07
+- Behavior change: governed `AddCerbiStream` **wraps every registered `ILoggerProvider`** (does not clear siblings). Host defaults and user sinks keep flowing and are redacted. Version is **2.1.0** (not 2.0.8) so NuGet sorts above published `2.0.111`.
+- Migration: keep `AddConsole` / Seq / App Insights / file as usual; use `WithUngovernedProvider<T>()` for an intentional ungoverned sink.
+- `WithFileFallback` under governance is wrapped like any other provider (redacted).
+- Multi-cloud PackageReferences unchanged in this release; see `docs/DEPENDENCY-SPLIT.md` for the proposed optional package split.
 - Docs cite `RealSinkBenchmarks` only; removed unverified parity/zero-overhead claims from the README package readme.
 - Package polish: icon, clearer description/tags, AWSSDK.S3 bump, drop unused Moq/NUnit from the library csproj.
 - Obsolete guidance on overlapping preset methods (`EnableProductionMode`, `EnableBenchmarkMode`, developer telemetry presets, `AddDevLogging`).

@@ -39,18 +39,18 @@ public static class ZeroConfigTests
             Assert(options.DisableQueueSending, "Queue should be disabled in dev mode");
         });
 
-        runner.RunTest("Logger provider is registered", () =>
+        runner.RunTest("Governing logger factory is registered", () =>
         {
             var services = new ServiceCollection();
             services.AddLogging(builder => builder.AddCerbiStream());
             
             using var provider = services.BuildServiceProvider();
-            var loggerProviders = provider.GetServices<ILoggerProvider>().ToList();
+            var factory = provider.GetRequiredService<ILoggerFactory>();
             
-            Assert(loggerProviders.Any(p => 
-                p.GetType().Name.Contains("Governance") || 
-                p.GetType().Name.Contains("CerbiStream")), 
-                "CerbiStream logger provider should be registered");
+            Assert(factory.GetType().Name.Contains("AdapterOwningLoggerFactory"),
+                "Governing AdapterOwningLoggerFactory should be registered");
+            Assert(provider.GetService<CerbiStream.GovernanceRuntime.Governance.GovernanceRuntimeAdapter>() != null,
+                "GovernanceRuntimeAdapter should be registered");
         });
 
         runner.RunTest("Can create and use logger", () =>

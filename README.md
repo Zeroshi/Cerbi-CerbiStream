@@ -35,9 +35,16 @@ dotnet add package Microsoft.Extensions.Hosting
 What that one line does:
 
 - Enables developer-mode governance with a default `cerbi_governance.json` (created under the app base directory if missing)
-- Clears sibling MEL providers (so the host’s default console cannot bypass redaction)
-- Routes logs through a **governed** console inner sink
-- Does **not** open Service Bus or other network connections unless you configure a real queue
+- **Wraps every registered `ILoggerProvider`** (Host defaults, `AddConsole`, Seq, App Insights, file fallback, custom sinks) so output keeps flowing and is redacted — **behavior change in 2.1.0**; see [CHANGELOG migration](CHANGELOG.md#migration-from-20x)
+- Does **not** clear your providers or open Service Bus / other network connections unless you configure a real queue
+
+Intentionally ungoverned sink:
+
+```csharp
+builder.Logging.AddCerbiStream(o => o.WithUngovernedProvider<ConsoleLoggerProvider>());
+```
+
+Cloud SDKs (AWS/Azure/GCP/…) still ship in the single package but are only constructed when configured; a future optional split is sketched in [docs/DEPENDENCY-SPLIT.md](docs/DEPENDENCY-SPLIT.md).
 
 Example console output shape:
 
@@ -57,22 +64,19 @@ builder.Logging.AddCerbiStream(o => o.ForTesting());           // governance on,
 builder.Logging.AddCerbiStream(o => o.ForPerformance());       // no console / governance / queue (benchmark floor)
 ```
 
-### Production sinks (required for real destinations)
+### Production sinks
 
-Sibling providers are not governed. Put sinks **behind** governance:
+Register sinks normally — `AddCerbiStream` wraps them:
 
 ```csharp
+builder.Logging.AddConsole();
+// builder.Logging.AddSerilog(...);
 builder.Logging.AddCerbiStream(o => o
     .ForProduction()
-    .WithGovernanceProfile("myservice")
-    .WithInnerFactoryProvider(() => LoggerFactory.Create(b =>
-    {
-        b.AddConsole();
-        // b.AddSerilog(...); b.AddOpenTelemetry(...); etc.
-    })));
+    .WithGovernanceProfile("myservice"));
 ```
 
-Equivalent helper: `AddCerbiGovernanceRuntime(innerFactory, profileName, configPath?)`.
+Lower-level helper that still uses an explicit inner factory: `AddCerbiGovernanceRuntime(innerFactory, profileName, configPath?)`.
 
 ## Configuration
 
@@ -153,7 +157,7 @@ Working sample API (separate repo): https://github.com/Zeroshi/Cerbistream.Gover
 
 ## FAQ
 
-**Does this replace Serilog or NLog?** No — enforce governance before them via `WithInnerFactoryProvider` / `AddCerbiGovernanceRuntime`.
+**Does this replace Serilog or NLog?** No — register them as usual; `AddCerbiStream` wraps their MEL providers (or use `AddCerbiGovernanceRuntime` for an explicit inner factory).
 
 **Can governance be disabled?** Yes — `WithGovernanceChecks(false)` or `EnableDevModeMinimal()` behaves like a plain adapter.
 

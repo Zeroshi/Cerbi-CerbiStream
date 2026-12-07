@@ -3,16 +3,46 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
-## [2.0.8] - 2026-12-07
+## [2.1.0] - 2026-12-07
+
+### Changed (behavior)
+- **Governance wraps every registered `ILoggerProvider`** when enabled via `AddCerbiStream`. Host/WebApplication defaults and user sinks (`AddConsole`, Seq, Application Insights, file fallback, custom providers) keep flowing and are redacted. Providers are **not** cleared.
+- Providers registered before or after `AddCerbiStream` are included (wrapping happens when `ILoggerFactory` is built; late `ILoggerFactory.AddProvider` calls are wrapped too).
+- **`WithFileFallback` under governance** is a normal DI provider and is wrapped like any other sink, so file output is redacted.
+
+### Migration from ≤2.0.x
+Previous guidance that told you to `ClearProviders` / put sinks only in `WithInnerFactoryProvider` is obsolete for `AddCerbiStream`.
+
+1. **Keep registering sinks as usual** — they are governed automatically:
+   ```csharp
+   builder.Logging.AddConsole();
+   builder.Logging.AddCerbiStream();
+   // or AddCerbiStream first, then AddConsole — both are governed
+   ```
+2. **Intentionally ungoverned sink** — exclude by provider type:
+   ```csharp
+   builder.Logging.AddCerbiStream(o => o
+       .EnableDeveloperMode()
+       .WithUngovernedProvider<ConsoleLoggerProvider>());
+   ```
+3. **`AddCerbiGovernanceRuntime(innerFactory, …)`** still clears providers and writes only to the inner factory (explicit wrap API). Prefer `AddCerbiStream` for host apps.
+
+NuGet already publishes versions such as `2.0.111`, so this release is **2.1.0** (not 2.0.8) to sort above the published line and to signal the governance wiring behavior change.
+
 ### Fixed
-- `AddCerbiStream` with governance enabled now clears sibling MEL providers and defaults to a governed console inner factory when console output is on, so Host/WebApplication first-run logging no longer leaks unredacted PII through the default console.
-- `ForProduction()` without an inner factory prints actionable stderr guidance instead of silently dropping all log output.
+- Zero-config Host/WebApplication logging no longer leaks PII through the default console (providers are wrapped, not bypassed).
+- File fallback no longer bypasses governance when checks are enabled.
 - README / quickstart / installation docs no longer claim unverified “parity / zero overhead”; they cite `RealSinkBenchmarks` numbers and caveats.
 - Example governance JSON updated to the canonical Dashboard Profile format.
 - Package metadata: description, tags, title, icon, release notes pointer; removed unused Moq/NUnit package references from the library project; bumped AWSSDK.S3 to clear NU1603; aligned `System.Text.Encodings.Web` to 10.0.0 with Logging.Console.
 
 ### Changed
 - Marked overlapping presets obsolete with guidance: `EnableProductionMode` → `ForProduction`, `EnableBenchmarkMode` → `ForPerformance`, `EnableDeveloperModeWith/WithoutTelemetry` → `EnableDeveloperMode` / `EnableDevModeMinimal`, `AddDevLogging` → `AddCerbiStream`.
+- Added `WithUngovernedProvider<T>()` / `WithUngovernedProvider(Type)` for intentional ungoverned sinks.
+- Obsolete `WithPreserveSiblingProviders` (clearing is no longer used).
+
+### Dependencies
+- Multi-cloud SDKs (AWS / Azure / GCP / Datadog / RabbitMQ) remain PackageReferences in the single `CerbiStream` package; they are still only constructed when those integrations are explicitly configured. A non-breaking optional split is proposed in [`docs/DEPENDENCY-SPLIT.md`](docs/DEPENDENCY-SPLIT.md) for a follow-up PR (not done here).
 
 ### Fixed (carried from 2.0.7 work)
 - Auto-generated `cerbi_governance.json` now uses the canonical Dashboard Profile format accepted by `Cerbi.Governance.Runtime` (no mixed `Version` + `LoggingProfiles` root).
@@ -27,7 +57,7 @@ The format is based on Keep a Changelog and this project adheres to Semantic Ver
 
 ### Added
 - In-repo `RealSinkBenchmarks` BenchmarkDotNet project that compares CerbiStream against MEL/Serilog/NLog/log4net using real sinks (not no-op providers).
-- First-run governance default unit tests (Host redaction + sibling provider clearing).
+- First-run / provider-wrapping governance unit tests (Host path, before/after AddConsole, custom provider, opt-out, no double-log, file fallback).
 
 ## [1.1.22] - 2026-01-01
 ### Security

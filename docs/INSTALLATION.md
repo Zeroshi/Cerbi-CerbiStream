@@ -49,30 +49,25 @@ var app = builder.Build();
 app.Run();
 ```
 
-`AddCerbiStream()` enables governance by default, creates `cerbi_governance.json` if missing, clears sibling MEL providers, and wires a governed console sink. That prevents the host default console from bypassing redaction.
+`AddCerbiStream()` enables governance by default, creates `cerbi_governance.json` if missing, and **wraps every registered `ILoggerProvider`** (**2.1.0+**) so Host defaults and your sinks keep flowing while PII is redacted. Exclude a sink with `WithUngovernedProvider<T>()` — see [CHANGELOG migration](../CHANGELOG.md#migration-from-20x).
 
-## 3) Explicit inner-factory wiring (production)
+## 3) Production sinks
 
-Put every destination you care about **behind** governance:
+Register sinks on the logging builder as usual:
 
 ```csharp
 using CerbiStream.Configuration;
-using Microsoft.Extensions.Logging;
 
+builder.Logging.AddConsole();
+// builder.Logging.AddSerilog(...);
 builder.Logging.AddCerbiStream(o => o
     .ForProduction()
-    .WithGovernanceProfile("default")
-    .WithInnerFactoryProvider(() => LoggerFactory.Create(b =>
-    {
-        b.AddConsole();
-        // Register Serilog / OTel / App Insights here
-    })));
+    .WithGovernanceProfile("default"));
 ```
 
-Alternative API (also clears providers and requires an inner factory you supply):
+Lower-level API (clears host providers and writes only to an inner factory you supply):
 
 ```csharp
-using CerbiStream.GovernanceRuntime.Governance;
 using Microsoft.Extensions.Logging;
 
 var innerFactory = LoggerFactory.Create(b => b.AddConsole());
@@ -101,6 +96,6 @@ Legacy `LoggingProfiles` wrappers remain supported when a profile name is suppli
 
 - Use a stable profile name (for example, `default` or your service name).
 - Keep the policy file in a controlled location and validate changes in CI.
-- Register real sinks only through `WithInnerFactoryProvider` / `AddCerbiGovernanceRuntime`.
+- Register real sinks on the logging builder (they are wrapped) or use `AddCerbiGovernanceRuntime` for an explicit inner factory.
 - List PII fields in `disallowedFields` or mark them `Forbidden`.
 - Configure Azure Service Bus scoring only with a real `Endpoint=sb://...` connection string; `localhost` does not open a connection.

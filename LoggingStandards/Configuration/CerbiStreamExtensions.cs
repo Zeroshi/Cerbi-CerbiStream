@@ -6,8 +6,10 @@ using CerbiStream.Logging.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using System;
 using System.IO;
+using System.Linq;
 using CerbiStream.Observability;
 using Microsoft.AspNetCore.Builder;
 using CerbiStream.Encryption; // EncryptionFactory
@@ -67,10 +69,10 @@ namespace CerbiStream.Configuration
         /// Creates a default governance policy if none exists.
         /// </summary>
         /// <remarks>
-        /// When governance is enabled (the default), sibling MEL providers are cleared and
-        /// console is registered as the governed inner sink so Host/WebApplication apps do
-        /// not leak unredacted PII through the default <c>AddConsole</c> provider.
-        /// Wire production sinks with <see cref="CerbiStreamOptions.WithInnerFactoryProvider"/>.
+        /// When governance is enabled (the default), every registered <see cref="ILoggerProvider"/>
+        /// is wrapped so Host/WebApplication defaults and user sinks (console, Seq, App Insights,
+        /// file fallback, etc.) keep flowing and are redacted. Use
+        /// <see cref="CerbiStreamOptions.WithUngovernedProvider{TProvider}"/> to exclude a sink.
         /// </remarks>
         /// <example>
         /// <code>
@@ -165,23 +167,26 @@ namespace CerbiStream.Configuration
                 Console.WriteLine($"[CerbiStream.Scoring] TenantId found ({tenantIdFromConfig}) but no queue configured - scoring disabled");
             }
 
-            // If governance is enabled, register GovernanceLoggerProvider; else plain MEL adapter.
-            // Sibling providers (Host/WebApplication default AddConsole, AddDebug, etc.) are NOT
-            // governed — clear them and route through an inner factory, matching AddCerbiGovernanceRuntime.
+            // Governance wraps every registered ILoggerProvider (including Host defaults and
+            // providers added before/after this call). Do not ClearProviders — that would drop
+            // user sinks. Opt out per type with WithUngovernedProvider<T>().
             if (options.EnableGovernanceChecks)
             {
-                builder.ClearProviders();
-                EnsureGovernedInnerFactory(options);
+                var profile = string.IsNullOrWhiteSpace(options.GovernanceProfileName) ? "default" : options.GovernanceProfileName;
+                var path = options.GovernanceConfigPath ?? Environment.GetEnvironmentVariable("CERBI_GOVERNANCE_PATH");
 
-                builder.Services.AddSingleton<ILoggerProvider>(sp =>
+                builder.Services.AddSingleton(sp =>
+                    new GovernanceRuntimeAdapter(profile, path, CreateGovernanceSummarySink(options, tenantIdFromConfig)));
+
+                // Optional legacy inner factory: register its providers alongside host sinks (also wrapped).
+                if (options.InnerFactoryProvider != null)
                 {
-                    var innerFactory = options.InnerFactoryProvider!.Invoke();
-                    var profile = string.IsNullOrWhiteSpace(options.GovernanceProfileName) ? "default" : options.GovernanceProfileName;
-                    var path = options.GovernanceConfigPath ?? Environment.GetEnvironmentVariable("CERBI_GOVERNANCE_PATH");
-                    var adapter = new GovernanceRuntimeAdapter(profile, path, CreateGovernanceSummarySink(options, tenantIdFromConfig));
-                    var ScoringService = sp.GetService<Scoring.IScoringService>();
-                    return new GovernanceLoggerProvider(innerFactory, adapter, options, ScoringService);
-                });
+                    var innerFactory = options.InnerFactoryProvider;
+                    builder.Services.AddSingleton<ILoggerProvider>(sp =>
+                        new FactoryForwardingLoggerProvider(innerFactory.Invoke()));
+                }
+
+                ReplaceLoggerFactoryWithGoverningFactory(builder.Services);
             }
             else
             {
@@ -203,7 +208,8 @@ namespace CerbiStream.Configuration
             // Encryption service
             builder.Services.AddSingleton<IEncryption>(sp => EncryptionFactory.GetEncryption(options));
 
-            // File fallback registration
+            // File fallback: always a normal ILoggerProvider. Under governance it is wrapped with
+            // every other provider so file output is redacted (not an ungoverned sibling).
             if (options.FileFallback?.Enable == true)
             {
                 var f = options.FileFallback;
@@ -346,27 +352,35 @@ namespace CerbiStream.Configuration
         }
 
         /// <summary>
-        /// Default the governed inner factory so zero-config apps emit redacted console output.
-        /// Callers that already set <see cref="CerbiStreamOptions.WithInnerFactoryProvider"/> are left alone.
+        /// Replaces the DI <see cref="ILoggerFactory"/> so every <see cref="ILoggerProvider"/> is
+        /// governance-wrapped at factory construction (covers providers registered before or after
+        /// <c>AddCerbiStream</c> as long as they are in DI before the factory is resolved).
         /// </summary>
-        private static void EnsureGovernedInnerFactory(CerbiStreamOptions options)
+        private static void ReplaceLoggerFactoryWithGoverningFactory(IServiceCollection services)
         {
-            if (options.InnerFactoryProvider != null)
-                return;
+            var existing = services.Where(d => d.ServiceType == typeof(ILoggerFactory)).ToList();
+            foreach (var descriptor in existing)
+                services.Remove(descriptor);
 
-            if (options.EnableConsoleOutput)
+            services.AddSingleton<ILoggerFactory>(sp =>
             {
-                options.WithInnerFactoryProvider(() => LoggerFactory.Create(b => b.AddConsole()));
-                return;
-            }
+                var opts = sp.GetRequiredService<CerbiStreamOptions>();
+                var adapter = sp.GetRequiredService<GovernanceRuntimeAdapter>();
+                var scoring = sp.GetService<Scoring.IScoringService>();
+                var providers = sp.GetServices<ILoggerProvider>();
+                var filterOptions = sp.GetService<IOptionsMonitor<LoggerFilterOptions>>();
+                var factoryOptions = sp.GetService<IOptions<LoggerFactoryOptions>>();
 
-            // Production-style presets disable console; keep a no-op sink unless the caller wires one.
-            options.WithInnerFactoryProvider(() => LoggerFactory.Create(_ => { }));
-            Console.Error.WriteLine(
-                "[CerbiStream] Governance is enabled but no inner sinks were configured and console output is off. " +
-                "Call WithInnerFactoryProvider(() => LoggerFactory.Create(b => { b.AddConsole(); /* or your Serilog/OTel sinks */ })) " +
-                "so redacted logs reach a destination. Sibling providers registered before AddCerbiStream are cleared " +
-                "so they cannot bypass governance.");
+                var inner = GoverningLoggerFactory.Create(
+                    providers,
+                    opts,
+                    adapter,
+                    scoring,
+                    filterOptions,
+                    factoryOptions);
+
+                return new AdapterOwningLoggerFactory(inner, adapter, opts, scoring);
+            });
         }
 
         private static bool LooksLikeServiceBusConnectionString(string? connectionString)
@@ -375,5 +389,23 @@ namespace CerbiStream.Configuration
             return connectionString.IndexOf("Endpoint=", StringComparison.OrdinalIgnoreCase) >= 0
                 && connectionString.IndexOf("sb://", StringComparison.OrdinalIgnoreCase) >= 0;
         }
+    }
+
+    /// <summary>
+    /// Exposes an <see cref="ILoggerFactory"/> as a single <see cref="ILoggerProvider"/> so legacy
+    /// <c>WithInnerFactoryProvider</c> sinks participate in wrap-all governance.
+    /// </summary>
+    internal sealed class FactoryForwardingLoggerProvider : ILoggerProvider
+    {
+        private readonly ILoggerFactory _factory;
+
+        public FactoryForwardingLoggerProvider(ILoggerFactory factory)
+        {
+            _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+        }
+
+        public ILogger CreateLogger(string categoryName) => _factory.CreateLogger(categoryName);
+
+        public void Dispose() => _factory.Dispose();
     }
 }

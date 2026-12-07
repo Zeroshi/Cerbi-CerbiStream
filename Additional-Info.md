@@ -204,7 +204,7 @@ You can also use preconfigured modes to simplify setup:
 
 ```csharp
 options.EnableDeveloperMode();   // Preferred default: console + governance
-options.ForProduction();         // Governance on; wire sinks with WithInnerFactoryProvider
+options.ForProduction();         // Governance on; register host sinks normally (they are wrapped)
 options.ForTesting();            // Governance on, no queue
 options.ForPerformance();        // No console/governance/queue (benchmark floor)
 options.EnableDevModeMinimal();  // Plain console adapter, governance off
