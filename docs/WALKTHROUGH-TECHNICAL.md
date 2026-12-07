@@ -20,17 +20,37 @@ This walkthrough explains how CerbiStream governance runtime integrates with the
  - Simplifies registration, allowing you to pass an inner factory with sinks
 
 ## Policy file structure
+
+Canonical Dashboard Profile (preferred; this is what `AddCerbiStream()` auto-generates):
+
+```json
 {
- "Version": "1.0.0",
- "LoggingProfiles": {
- "default": {
- "DisallowedFields": ["ssn"],
- "FieldSeverities": {
- "creditCard": "Forbidden"
- }
- }
- }
+  "name": "default",
+  "appName": "my-service",
+  "version": "1.0.0",
+  "disallowedFields": ["ssn"],
+  "fieldSeverities": {
+    "ssn": "Forbidden",
+    "creditCard": "Forbidden"
+  }
 }
+```
+
+Legacy multi-profile wrapper (still supported when a profile name is selected and the root
+does not mix in canonical Profile members such as `Version` or `Name`):
+
+```json
+{
+  "EnforcementMode": "Strict",
+  "LoggingProfiles": {
+    "default": {
+      "name": "default",
+      "disallowedFields": ["ssn"],
+      "fieldSeverities": { "creditCard": "Forbidden" }
+    }
+  }
+}
+```
 
 - DisallowedFields: always redacted
 - FieldSeverities: any field set to "Forbidden" is redacted

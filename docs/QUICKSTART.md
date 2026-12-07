@@ -164,19 +164,31 @@ builder.Logging.AddCerbiStream(options => options
 
 ## 📁 Governance Policy (Auto-Generated)
 
-CerbiStream automatically creates `cerbi_governance.json` with sensible defaults:
+CerbiStream automatically creates `cerbi_governance.json` with sensible defaults in the
+canonical Dashboard Profile format accepted by `Cerbi.Governance.Runtime`:
 
 ```json
 {
-  "Version": "1.0",
-  "LoggingProfiles": {
-    "default": {
-      "DisallowedFields": ["password", "ssn", "creditCard", "secret", "token", "apiKey"],
-      "FieldSeverities": {}
-    }
+  "name": "default",
+  "appName": "CerbiStream",
+  "version": "1.0.0",
+  "status": "Published",
+  "allowRelax": false,
+  "disallowedFields": ["password", "ssn", "creditCard", "secret", "token", "apiKey"],
+  "fieldSeverities": {
+    "password": "Forbidden",
+    "ssn": "Forbidden",
+    "creditCard": "Forbidden",
+    "secret": "Forbidden",
+    "token": "Forbidden",
+    "apiKey": "Forbidden"
   }
 }
 ```
+
+Legacy files that wrap profiles under `LoggingProfiles` are still accepted when you select a
+profile name and do **not** also put canonical Profile members (`Version`, `Name`,
+`DisallowedFields`, etc.) on the document root. Mixing those shapes fails to load.
 
 Customize this file to add your own rules. Changes are hot-reloaded automatically.
 

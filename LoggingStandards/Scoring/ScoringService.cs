@@ -67,12 +67,18 @@ namespace CerbiStream.Scoring
             _options = options ?? new ScoringOptions();
             _sbOptions = sbOptions ?? new ServiceBusOptions();
             (_serviceBusClient, _serviceBusSender) = CreateServiceBusSender(_sbOptions);
-            _worker = Task.Run(WorkerLoop);
+
+            // Only run the flusher when a sender is actually configured. Otherwise Enqueue is a
+            // no-op and we avoid "dropping N events" / Service Bus connection noise in dev.
+            _worker = _serviceBusSender != null
+                ? Task.Run(WorkerLoop)
+                : Task.CompletedTask;
         }
 
         public void Enqueue(ScoringEventDto ev)
         {
             if (!_options.Enabled || !_options.LicenseAllowsScoring) return;
+            if (_serviceBusSender == null) return;
             if (_queue.Count >= _options.MaxQueueSize) return;
             _queue.Enqueue(ev);
         }
@@ -125,10 +131,7 @@ namespace CerbiStream.Scoring
         private async Task SendToServiceBusAsync(System.Collections.Generic.List<ScoringEventDto> batch, CancellationToken ct)
         {
             if (_serviceBusSender == null)
-            {
-                LogInternal("[CerbiStream.Scoring] Service Bus sender not configured, dropping {0} events", batch.Count);
                 return;
-            }
 
             try
             {
@@ -201,7 +204,13 @@ namespace CerbiStream.Scoring
         {
             if (string.IsNullOrWhiteSpace(options.ConnectionString) || string.IsNullOrWhiteSpace(options.QueueName))
             {
-                LogInternal("[CerbiStream.Scoring] Service Bus not configured");
+                // Quiet by default: scoring is optional unless a real queue is configured.
+                return (null, null);
+            }
+
+            // Placeholder hosts such as the options default "localhost" are not Service Bus connection strings.
+            if (!LooksLikeServiceBusConnectionString(options.ConnectionString))
+            {
                 return (null, null);
             }
 
@@ -217,6 +226,13 @@ namespace CerbiStream.Scoring
                 LogInternal("[CerbiStream.Scoring] Failed to create Service Bus sender: {0}", ex.Message);
                 return (null, null);
             }
+        }
+
+        private static bool LooksLikeServiceBusConnectionString(string connectionString)
+        {
+            // Azure Service Bus connection strings always include Endpoint=sb://...
+            return connectionString.IndexOf("Endpoint=", StringComparison.OrdinalIgnoreCase) >= 0
+                && connectionString.IndexOf("sb://", StringComparison.OrdinalIgnoreCase) >= 0;
         }
     }
 }

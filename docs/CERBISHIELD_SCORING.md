@@ -10,11 +10,14 @@ CerbiStream integrates with **CerbiShield** for centralized governance scoring a
 ```json
 {
   "tenantId": "your-tenant-id",
-  "Version": "1.0",
-  "LoggingProfiles": {
-    "default": {
-      "DisallowedFields": ["password", "ssn", "creditCard"]
-    }
+  "name": "default",
+  "appName": "my-service",
+  "version": "1.0.0",
+  "disallowedFields": ["password", "ssn", "creditCard"],
+  "fieldSeverities": {
+    "password": "Forbidden",
+    "ssn": "Forbidden",
+    "creditCard": "Forbidden"
   }
 }
 ```

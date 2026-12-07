@@ -41,15 +41,23 @@ namespace CerbiStream.Configuration
     public static class CerbiStreamExtensions
     {
         private const string DefaultGovernanceFileName = "cerbi_governance.json";
+
+        // Canonical Dashboard Profile JSON accepted by Cerbi.Governance.Runtime FileGovernanceSource.
+        // Do not emit a root-level LoggingProfiles wrapper with canonical Profile markers such as Version.
         private const string DefaultGovernanceContent = @"{
-  ""EnforcementMode"": ""Strict"",
-  ""LoggingProfiles"": {
-    ""default"": {
-      ""name"": ""default"",
-      ""version"": ""2026.07"",
-      ""disallowedFields"": [""password"", ""ssn"", ""creditCard"", ""secret"", ""token"", ""apiKey""],
-      ""fieldSeverities"": {}
-    }
+  ""name"": ""default"",
+  ""appName"": ""CerbiStream"",
+  ""version"": ""1.0.0"",
+  ""status"": ""Published"",
+  ""allowRelax"": false,
+  ""disallowedFields"": [""password"", ""ssn"", ""creditCard"", ""secret"", ""token"", ""apiKey""],
+  ""fieldSeverities"": {
+    ""password"": ""Forbidden"",
+    ""ssn"": ""Forbidden"",
+    ""creditCard"": ""Forbidden"",
+    ""secret"": ""Forbidden"",
+    ""token"": ""Forbidden"",
+    ""apiKey"": ""Forbidden""
   }
 }";
 
@@ -127,11 +135,12 @@ namespace CerbiStream.Configuration
                 ?? Environment.GetEnvironmentVariable("CERBI_GOVERNANCE_PATH")
                 ?? Path.Combine(AppContext.BaseDirectory, DefaultGovernanceFileName);
             var tenantIdFromConfig = TryGetTenantIdFromGovernanceConfig(governancePath);
-            var scoringEnabled = !string.IsNullOrWhiteSpace(tenantIdFromConfig) 
-                || (!options.DisableQueueSending && !string.IsNullOrWhiteSpace(options.QueueHost));
+            var hasServiceBusQueue = !options.DisableQueueSending
+                && LooksLikeServiceBusConnectionString(options.QueueHost);
+            var scoringEnabled = !string.IsNullOrWhiteSpace(tenantIdFromConfig) || hasServiceBusQueue;
 
-            // Register ScoringService if tenantId exists in governance config OR queue is explicitly configured
-            if (scoringEnabled && !string.IsNullOrWhiteSpace(options.QueueHost))
+            // Register ScoringService only when a real Service Bus connection string is configured.
+            if (scoringEnabled && hasServiceBusQueue)
             {
                 builder.Services.AddSingleton<Scoring.IScoringService>(sp =>
                 {
@@ -145,7 +154,7 @@ namespace CerbiStream.Configuration
                     return new Scoring.ScoringService(scoringOptions, sbOptions);
                 });
             }
-            else if (!string.IsNullOrWhiteSpace(tenantIdFromConfig))
+            else if (!string.IsNullOrWhiteSpace(tenantIdFromConfig) && !hasServiceBusQueue)
             {
                 Console.WriteLine($"[CerbiStream.Scoring] TenantId found ({tenantIdFromConfig}) but no queue configured - scoring disabled");
             }
@@ -324,6 +333,13 @@ namespace CerbiStream.Configuration
                     // Silent fail - governance will use in-memory defaults
                 }
             }
+        }
+
+        private static bool LooksLikeServiceBusConnectionString(string? connectionString)
+        {
+            if (string.IsNullOrWhiteSpace(connectionString)) return false;
+            return connectionString.IndexOf("Endpoint=", StringComparison.OrdinalIgnoreCase) >= 0
+                && connectionString.IndexOf("sb://", StringComparison.OrdinalIgnoreCase) >= 0;
         }
     }
 }

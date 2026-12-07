@@ -580,7 +580,8 @@ namespace CerbiStream.Logging.Configuration
                 .WithConsoleOutput(true)
                 .WithTelemetryEnrichment(false)
                 .WithMetadataInjection(false)
-                .WithGovernanceChecks(false);
+                .WithGovernanceChecks(false)
+                .WithDisableQueue(true); // No Service Bus / scoring attempts in minimal/dev
         }
 
         // ============================================
