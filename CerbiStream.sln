@@ -13,6 +13,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BenchmarkSuite1", "Benchmar
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CerbiStream.IntegrationTests", "CerbiStream.IntegrationTests\CerbiStream.IntegrationTests.csproj", "{4DAAF23C-23CB-490F-88EC-EC286C466F8F}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RealSinkBenchmarks", "RealSinkBenchmarks\RealSinkBenchmarks.csproj", "{B7E2C901-4A11-4F20-9C3D-8E1F0A2B3C4D}"
+EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "LoggingStandards", "LoggingStandards", "{F8216477-7688-E5D7-6CD2-5B3994AF5B01}"
 EndProject
 Global
@@ -73,6 +75,18 @@ Global
 		{4DAAF23C-23CB-490F-88EC-EC286C466F8F}.Release|x64.Build.0 = Release|Any CPU
 		{4DAAF23C-23CB-490F-88EC-EC286C466F8F}.Release|x86.ActiveCfg = Release|Any CPU
 		{4DAAF23C-23CB-490F-88EC-EC286C466F8F}.Release|x86.Build.0 = Release|Any CPU
+		{B7E2C901-4A11-4F20-9C3D-8E1F0A2B3C4D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B7E2C901-4A11-4F20-9C3D-8E1F0A2B3C4D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B7E2C901-4A11-4F20-9C3D-8E1F0A2B3C4D}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{B7E2C901-4A11-4F20-9C3D-8E1F0A2B3C4D}.Debug|x64.Build.0 = Debug|Any CPU
+		{B7E2C901-4A11-4F20-9C3D-8E1F0A2B3C4D}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{B7E2C901-4A11-4F20-9C3D-8E1F0A2B3C4D}.Debug|x86.Build.0 = Debug|Any CPU
+		{B7E2C901-4A11-4F20-9C3D-8E1F0A2B3C4D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B7E2C901-4A11-4F20-9C3D-8E1F0A2B3C4D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B7E2C901-4A11-4F20-9C3D-8E1F0A2B3C4D}.Release|x64.ActiveCfg = Release|Any CPU
+		{B7E2C901-4A11-4F20-9C3D-8E1F0A2B3C4D}.Release|x64.Build.0 = Release|Any CPU
+		{B7E2C901-4A11-4F20-9C3D-8E1F0A2B3C4D}.Release|x86.ActiveCfg = Release|Any CPU
+		{B7E2C901-4A11-4F20-9C3D-8E1F0A2B3C4D}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

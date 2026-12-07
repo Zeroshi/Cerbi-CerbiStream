@@ -1,0 +1,10 @@
+{
+  "name": "default",
+  "appName": "bench",
+  "version": "1.0.0",
+  "status": "Published",
+  "allowRelax": false,
+  "requiredFields": [ "Amount" ],
+  "disallowedFields": [ "ssn", "creditCard", "password" ],
+  "fieldSeverities": { "ssn": "Forbidden", "password": "Forbidden", "creditCard": "Forbidden" }
+}

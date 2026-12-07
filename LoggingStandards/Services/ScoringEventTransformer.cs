@@ -99,17 +99,18 @@ public static class ScoringEventTransformer
                 GovernanceRelaxed = ExtractBool(data, "GovernanceRelaxed")
             },
 
-            // v1.1 identity fields - auto-detected
+            // v1.1 identity fields - auto-detected (cached)
             AppVersion = EnvironmentDetector.AppVersion,
             InstanceId = EnvironmentDetector.InstanceId,
-            DeploymentId = System.Environment.GetEnvironmentVariable("DEPLOYMENT_ID")
-        };
+            DeploymentId = EnvironmentDetector.DeploymentId,
 
-        SetPropertyIfExists(dto, "GovernanceProfileId", ExtractString(data, "GovernanceProfileId"));
-        SetPropertyIfExists(dto, "GovernanceProfileVersion", ExtractString(data, "GovernanceProfileVersion"));
-        SetPropertyIfExists(dto, "GovernanceProfileHash", ExtractString(data, "GovernanceProfileHash") ?? governanceAdapter?.GetPolicyEvidence().ProfileHash);
-        SetPropertyIfExists(dto, "GovernanceDecision", ExtractString(data, "GovernanceDecision"));
-        SetPropertyIfExists(dto, "EnforcementAction", ExtractString(data, "EnforcementAction"));
+            // Assign optional fields directly — avoid per-call reflection.
+            GovernanceProfileId = ExtractString(data, "GovernanceProfileId"),
+            GovernanceProfileVersion = ExtractString(data, "GovernanceProfileVersion"),
+            GovernanceProfileHash = ExtractString(data, "GovernanceProfileHash") ?? governanceAdapter?.GetPolicyEvidence().ProfileHash,
+            GovernanceDecision = ExtractString(data, "GovernanceDecision"),
+            EnforcementAction = ExtractString(data, "EnforcementAction")
+        };
 
         return dto;
     }
@@ -180,7 +181,16 @@ public static class ScoringEventTransformer
         object logEntry,
         IDictionary<string, object>? enrichedData)
     {
-        var result = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        // Always copy into a fresh case-insensitive dictionary so Metadata flattening cannot
+        // mutate the caller's payload. Skip reflection when the entry is already a dictionary
+        // (MEL adapter / governance scoring hot path).
+        var capacity = 4;
+        if (logEntry is IDictionary<string, object> sized)
+            capacity = Math.Max(capacity, sized.Count + (enrichedData?.Count ?? 0));
+        else if (enrichedData != null)
+            capacity = Math.Max(capacity, enrichedData.Count + 4);
+
+        var result = new Dictionary<string, object>(capacity, StringComparer.OrdinalIgnoreCase);
 
         if (enrichedData != null)
         {
@@ -208,7 +218,7 @@ public static class ScoringEventTransformer
         }
 
         // Flatten nested "Metadata" dictionary to make fields accessible
-        if (result.TryGetValue("Metadata", out var metadataObj) && 
+        if (result.TryGetValue("Metadata", out var metadataObj) &&
             metadataObj is IDictionary<string, object> metadata)
         {
             foreach (var kvp in metadata)
@@ -220,16 +230,6 @@ public static class ScoringEventTransformer
         }
 
         return result;
-    }
-
-    private static void SetPropertyIfExists(object target, string propertyName, string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return;
-
-        var property = target.GetType().GetProperty(propertyName);
-        if (property?.CanWrite == true && property.PropertyType == typeof(string))
-            property.SetValue(target, value);
     }
 
     private static string? ExtractString(IDictionary<string, object> data, string key)

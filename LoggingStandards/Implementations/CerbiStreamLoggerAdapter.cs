@@ -1,6 +1,5 @@
-using CerbiShield.Contracts.Scoring;
-using CerbiStream.Classes.OpenTelemetry;
 using CerbiStream.Configuration;
+using CerbiStream.Infrastructure;
 using CerbiStream.Scoring;
 using CerbiStream.Services;
 using CerbiStream.Telemetry;
@@ -15,53 +14,61 @@ namespace CerbiStream.Logging.Configuration
         private readonly string _categoryName;
         private readonly CerbiStreamOptions _options;
         private readonly IScoringService? _ScoringService;
+        private readonly bool _writeConsole;
+        private readonly bool _sendScoring;
 
         public CerbiStreamLoggerAdapter(string categoryName, CerbiStreamOptions options, IScoringService? ScoringService = null)
         {
             _categoryName = categoryName;
             _options = options;
             _ScoringService = ScoringService;
+            _writeConsole = options.EnableConsoleOutput;
+            _sendScoring = ScoringService != null && !options.DisableQueueSending;
         }
 
-        public IDisposable? BeginScope<TState>(TState state) => null;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
         public bool IsEnabled(LogLevel logLevel) => true;
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
+            // Fast path: console disabled and scoring inactive → do no work (including formatter).
+            if (!_writeConsole && !_sendScoring)
+                return;
+
+            if (formatter is null)
+                throw new ArgumentNullException(nameof(formatter));
+
             var message = formatter(state, exception);
 
-            // Always output to console in dev mode
-            if (_options.EnableConsoleOutput)
-            {
-                Console.WriteLine($"[Dev] {logLevel}: {message}");
-            }
-            else
-            {
-                Console.WriteLine($"[{_options.QueueType}] {logLevel}: {message}");
-            }
+            if (_writeConsole)
+                ConsoleLogWriter.WriteDev(logLevel, message);
 
-            // Send to scoring queue if enabled
-            if (_ScoringService != null && !_options.DisableQueueSending)
+            if (_sendScoring)
+                EnqueueScoring(logLevel, message, exception);
+        }
+
+        private void EnqueueScoring(LogLevel logLevel, string message, Exception? exception)
+        {
+            var logEntry = new Dictionary<string, object>(4, StringComparer.OrdinalIgnoreCase)
             {
-                var logEntry = new Dictionary<string, object?>
-                {
-                    ["Category"] = _categoryName,
-                    ["LogLevel"] = logLevel.ToString(),
-                    ["Message"] = message,
-                    ["Exception"] = exception?.ToString()
-                };
-                var logId = Guid.NewGuid().ToString("N");
-                var scoringEvent = ScoringEventTransformer.Transform(logEntry, logId, _options);
-                _ScoringService.Enqueue(scoringEvent);
-            }
+                ["Category"] = _categoryName,
+                ["LogLevel"] = ConsoleLogWriter.GetLevelName(logLevel),
+                ["Message"] = message
+            };
+            if (exception != null)
+                logEntry["Exception"] = exception.ToString();
+
+            var logId = Guid.NewGuid().ToString("N");
+            var scoringEvent = ScoringEventTransformer.Transform(logEntry, logId, _options);
+            _ScoringService!.Enqueue(scoringEvent);
         }
 
         public void LogEvent(string message, LogLevel level, Dictionary<string, string> metadata)
         {
-            Console.WriteLine($"{level}: {message}");
+            if (_writeConsole)
+                ConsoleLogWriter.WriteDev(level, message);
 
-            // ? Centralized enrichment
             EnrichWithTelemetryContext(metadata);
 
             if (_options.AlsoSendToTelemetry && _options.TelemetryProvider != null)
@@ -70,7 +77,6 @@ namespace CerbiStream.Logging.Configuration
             }
         }
 
-        // ? Private helper for enriching metadata from TelemetryContext
         private static void EnrichWithTelemetryContext(Dictionary<string, string> metadata)
         {
             foreach (var kvp in TelemetryContext.Snapshot())
