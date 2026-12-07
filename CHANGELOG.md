@@ -3,6 +3,20 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
+## [3.1.0] - 2026-12-07
+
+### Added
+- **Post-quantum ready** cryptography (opt-in, crypto-agile):
+  - Core: recommended **AES-256-GCM** payload encryption with versioned `CS2.` envelopes (`ce` / `kw` algorithm ids). Legacy AES-128-CBC outputs remain decryptable.
+  - Add-on **`CerbiStream.PostQuantum`**: hybrid key encapsulation (ECDH-P256 or X25519 + **ML-KEM-768**, NIST FIPS 203) and optional **ML-DSA-65** (FIPS 204) signing/verify for tamper evidence.
+  - Runtime feature detection (`MLKem.IsSupported` / `MLDsa.IsSupported`); classical fallback with clear diagnostics when PQ APIs are unavailable — logging does not fail solely because PQ is unsupported.
+  - Docs: [docs/CRYPTO-AUDIT.md](docs/CRYPTO-AUDIT.md), [docs/POST-QUANTUM.md](docs/POST-QUANTUM.md).
+- Measured per-log encrypt overhead test (`CryptoOverheadMeasurementTests`) for legacy CBC, AES-256-GCM, and hybrid wrap.
+
+### Changed
+- Package set version **3.1.0** (additive; 3.0.0 destination split unchanged).
+- `CerbiStream.All` now also references `CerbiStream.PostQuantum`.
+
 ## [3.0.0] - 2026-12-07
 
 ### Breaking

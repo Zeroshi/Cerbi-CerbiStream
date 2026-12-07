@@ -135,19 +135,31 @@ namespace CerbiStream.Logging.Configuration
         public bool AlsoSendToTelemetry { get; private set; } = false;
 
         /// <summary>
-        /// Payload encryption mode (None, Base64, AES).
+        /// Payload encryption mode (None, Base64, AES legacy CBC-128, AES256GCM).
         /// </summary>
         public EncryptionType EncryptionMode { get; private set; } = EncryptionType.None;
 
         /// <summary>
-        /// Symmetric encryption key if AES encryption is enabled.
+        /// Symmetric encryption key (16 bytes for legacy AES, 32 bytes for AES-256-GCM).
         /// </summary>
         public byte[]? EncryptionKey { get; private set; }
 
         /// <summary>
-        /// Symmetric encryption IV (Initialization Vector) for AES.
+        /// Symmetric encryption IV (Initialization Vector) for legacy AES-CBC.
+        /// Not used by AES-256-GCM (per-message nonce is generated internally).
         /// </summary>
         public byte[]? EncryptionIV { get; private set; }
+
+        /// <summary>
+        /// Optional key-encapsulation provider (e.g. hybrid ML-KEM from CerbiStream.PostQuantum).
+        /// When set with AES256GCM, each message uses an ephemeral DEK wrapped by this provider.
+        /// </summary>
+        public CerbiStream.Encryption.IKeyEncapsulation? KeyEncapsulation { get; private set; }
+
+        /// <summary>
+        /// Optional payload/batch signer (e.g. ML-DSA from CerbiStream.PostQuantum).
+        /// </summary>
+        public CerbiStream.Encryption.ILogPayloadSigner? PayloadSigner { get; private set; }
 
         /// <summary>
         /// Enable Polly retry logic when queue send fails.
@@ -318,15 +330,43 @@ namespace CerbiStream.Logging.Configuration
             return this;
         }
 
+        /// <summary>
+        /// Sets a symmetric key without a static IV (for AES-256-GCM).
+        /// </summary>
+        public CerbiStreamOptions WithEncryptionKey(byte[] key)
+        {
+            EncryptionKey = key;
+            return this;
+        }
+
         public CerbiStreamOptions WithEncryptionMode(EncryptionType type)
         {
             EncryptionMode = type;
             return this;
         }
 
+        public CerbiStreamOptions WithKeyEncapsulation(CerbiStream.Encryption.IKeyEncapsulation keyEncapsulation)
+        {
+            KeyEncapsulation = keyEncapsulation ?? throw new ArgumentNullException(nameof(keyEncapsulation));
+            return this;
+        }
+
+        public CerbiStreamOptions WithPayloadSigner(CerbiStream.Encryption.ILogPayloadSigner signer)
+        {
+            PayloadSigner = signer ?? throw new ArgumentNullException(nameof(signer));
+            return this;
+        }
+
         public CerbiStreamOptions WithoutEncryption() => WithEncryptionMode(EncryptionType.None);
         public CerbiStreamOptions WithBase64Encryption() => WithEncryptionMode(EncryptionType.Base64);
         public CerbiStreamOptions WithAesEncryption() => WithEncryptionMode(EncryptionType.AES);
+
+        /// <summary>
+        /// Recommended content encryption: AES-256-GCM with versioned envelope.
+        /// Provide a 32-byte key via <see cref="WithEncryptionKey(byte[])"/>, or configure
+        /// <see cref="WithKeyEncapsulation"/> for per-message DEK wrapping.
+        /// </summary>
+        public CerbiStreamOptions WithAes256GcmEncryption() => WithEncryptionMode(EncryptionType.AES256GCM);
 
         public CerbiStreamOptions WithQueue(string type, string host, string name)
         {
@@ -913,7 +953,20 @@ namespace CerbiStream.Logging.Configuration
 
             var encKey = CerbiStreamEnvironment.GetEncryptionKey();
             var encIv = CerbiStreamEnvironment.GetEncryptionIV();
-            if (encKey != null && encIv != null) WithEncryptionKey(encKey, encIv);
+            if (encKey != null && encIv != null)
+            {
+                WithEncryptionKey(encKey, encIv);
+            }
+            else if (encKey != null && EncryptionMode == EncryptionType.AES256GCM)
+            {
+                // AES-256-GCM uses a per-message nonce; key-only configuration is valid.
+                WithEncryptionKey(encKey);
+            }
+            else if (encKey != null && encKey.Length == 32 && EncryptionMode == EncryptionType.None)
+            {
+                // Convenience: 32-byte key without mode defaults callers toward AES-256-GCM when they also set mode via code.
+                WithEncryptionKey(encKey);
+            }
 
             // Console/Telemetry
             var console = CerbiStreamEnvironment.GetBool(CerbiStreamEnvironment.CONSOLE_OUTPUT);

@@ -322,6 +322,27 @@ namespace CerbiClientLogging.Implementations
                     Console.WriteLine($"[CerbiStream] Payload for log ID {logId} encrypted ({_options.EncryptionMode}).");
                 }
 
+                if (_options.PayloadSigner != null)
+                {
+                    try
+                    {
+                        if (!_options.PayloadSigner.IsAvailable)
+                        {
+                            Console.Error.WriteLine($"[CerbiStream] PayloadSigner configured but unavailable on this runtime; sending unsigned log ID {logId}.");
+                        }
+                        else
+                        {
+                            payload = _options.PayloadSigner.WrapSignedPayload(payload);
+                            Console.WriteLine($"[CerbiStream] Payload for log ID {logId} signed ({_options.PayloadSigner.AlgorithmId}).");
+                        }
+                    }
+                    catch (Exception signEx)
+                    {
+                        // Never fail logging solely because signing failed.
+                        Console.Error.WriteLine($"[CerbiStream] Payload signing failed for log ID {logId}: {signEx.Message}. Sending unsigned.");
+                    }
+                }
+
                 Console.WriteLine($"[CerbiStream] Sending log ID {logId}...");
 
                 if (_options.DisableQueueSending)

@@ -95,6 +95,7 @@ jobs:
             Addons/CerbiStream.ApplicationInsights/CerbiStream.ApplicationInsights.csproj \
             Addons/CerbiStream.OpenTelemetry/CerbiStream.OpenTelemetry.csproj \
             Addons/CerbiStream.SqlServer/CerbiStream.SqlServer.csproj \
+            Addons/CerbiStream.PostQuantum/CerbiStream.PostQuantum.csproj \
             Addons/CerbiStream.All/CerbiStream.All.csproj
           do
             dotnet pack "$proj" \
@@ -109,9 +110,9 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          packages=(artifacts/nupkgs/CerbiStream.3.0.0.nupkg)
+          packages=(artifacts/nupkgs/CerbiStream.3.1.0.nupkg)
           if [ "${#packages[@]}" -ne 1 ]; then
-            echo "Expected exactly one CerbiStream 3.0.0 nupkg, found ${#packages[@]}"
+            echo "Expected exactly one CerbiStream 3.1.0 nupkg, found ${#packages[@]}"
             printf '%s\n' artifacts/nupkgs/* || true
             exit 1
           fi

@@ -12,7 +12,10 @@ namespace CerbiStream.Interfaces
         {
             None,
             Base64,
-            AES
+            /// <summary>Legacy AES-128-CBC with static IV (kept for backward compatibility).</summary>
+            AES,
+            /// <summary>Recommended: AES-256-GCM with versioned envelope (crypto-agile).</summary>
+            AES256GCM
         }
 
     }

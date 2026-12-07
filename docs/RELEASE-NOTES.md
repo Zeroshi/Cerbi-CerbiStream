@@ -2,6 +2,11 @@
 
 Use this file to track changes between releases.
 
+## 3.1.0 - 2026-12-07
+- **Post-quantum ready** (opt-in): AES-256-GCM + versioned envelopes in core; `CerbiStream.PostQuantum` hybrid ML-KEM-768 wrap and ML-DSA-65 signing. See `docs/POST-QUANTUM.md` and `docs/CRYPTO-AUDIT.md`.
+- Runtime PQ feature detection with classical fallback; never fails logging solely because ML-KEM/ML-DSA OS support is missing.
+- Package version 3.1.0; `CerbiStream.All` includes PostQuantum.
+
 ## 3.0.0 - 2026-12-07
 - **Package split:** lean `CerbiStream` core + optional add-ons (`Aws`, `Azure`, `Gcp`, `RabbitMQ`, `Datadog`, `ApplicationInsights`, `OpenTelemetry`, `SqlServer`) and `CerbiStream.All` metapackage. See `docs/DEPENDENCY-SPLIT.md` and `docs/MIGRATION-3.0.md`.
 - Includes unreleased 2.1.0 wrap-all behavior: governed `AddCerbiStream` wraps every `ILoggerProvider` (does not clear siblings).

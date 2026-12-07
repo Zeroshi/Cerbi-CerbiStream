@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+    <IsPackable>true</IsPackable>
+    <GenerateDocumentationFile>True</GenerateDocumentationFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <NoWarn>1591;0105;0618;CA2255;SYSLIB5006</NoWarn>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+
+    <Title>CerbiStream.PostQuantum</Title>
+    <Description>
+      Opt-in post-quantum ready cryptography for CerbiStream: hybrid key encapsulation
+      (classical ECDH/X25519 + ML-KEM-768) and optional ML-DSA-65 signing for tamper evidence.
+      Supports NIST FIPS 203/204 algorithms where the platform provides them.
+    </Description>
+    <PackageTags>CerbiStream; PostQuantum; ML-KEM; ML-DSA; AES-GCM; Logging; Governance; FIPS203; FIPS204</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\LoggingStandards\CerbiStream.csproj" />
+  </ItemGroup>
+  <!-- MLKem/MLDsa are in the net10 BCL; down-level TFMs use Microsoft.Bcl.Cryptography. -->
+  <ItemGroup Condition="'$(TargetFramework)' != 'net10.0'">
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

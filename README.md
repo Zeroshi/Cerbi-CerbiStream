@@ -162,11 +162,32 @@ dotnet run -c Release --project RealSinkBenchmarks -- --filter '*S1*' --join
 
 Working sample API (separate repo): https://github.com/Zeroshi/Cerbistream.Governance.Demo.API
 
+## Encryption (post-quantum ready)
+
+Opt-in payload encryption. Recommended mode is **AES-256-GCM** with a versioned envelope (legacy AES-128-CBC still decrypts). For hybrid key encapsulation that supports NIST FIPS 203/204 algorithms (ML-KEM, ML-DSA), add `CerbiStream.PostQuantum`.
+
+```csharp
+using CerbiStream.Helpers;
+
+var key = EncryptionHelpers.GenerateRandomKey256();
+builder.Logging.AddCerbiStream(o => o
+    .WithAes256GcmEncryption()
+    .WithEncryptionKey(key));
+```
+
+```bash
+dotnet add package CerbiStream.PostQuantum
+```
+
+See [docs/POST-QUANTUM.md](docs/POST-QUANTUM.md) and [docs/CRYPTO-AUDIT.md](docs/CRYPTO-AUDIT.md). Wording: this library is **post-quantum ready** / supports NIST FIPS 203/204 algorithms where the OS provides them — not “quantum-proof”, “unbreakable”, or certified.
+
 ## Documentation
 
 - [Quickstart](docs/QUICKSTART.md)
 - [Installation](docs/INSTALLATION.md)
 - [Migration 3.0](docs/MIGRATION-3.0.md)
+- [Post-quantum ready crypto](docs/POST-QUANTUM.md)
+- [Crypto audit](docs/CRYPTO-AUDIT.md)
 - [Dependency split (ADR)](docs/DEPENDENCY-SPLIT.md)
 - [Production checklist](docs/README-PRODUCTION.md)
 - [Structured redaction contract](docs/structured-redaction-contract.md)

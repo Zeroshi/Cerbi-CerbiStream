@@ -10,6 +10,7 @@ Metapackage pulling **CerbiStream** (lean core) plus every official add-on:
 - CerbiStream.ApplicationInsights
 - CerbiStream.OpenTelemetry
 - CerbiStream.SqlServer
+- CerbiStream.PostQuantum
 
 ```bash
 dotnet add package CerbiStream.All

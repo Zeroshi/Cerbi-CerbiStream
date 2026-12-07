@@ -23,6 +23,7 @@ Ship a **lean `CerbiStream` core** plus **optional destination add-ons**, versio
 | **CerbiStream.ApplicationInsights** | Application Insights telemetry (+ initializer) |
 | **CerbiStream.OpenTelemetry** | OpenTelemetry + optimized OpenTelemetry providers |
 | **CerbiStream.SqlServer** | SQL Server / Azure SQL `ISendMessage` destination |
+| **CerbiStream.PostQuantum** | Opt-in hybrid ML-KEM key wrap + ML-DSA signing (3.1.0+); core keeps AES-256-GCM envelopes |
 | **CerbiStream.All** | Metapackage: core + every official add-on |
 
 ### Grouping rationale
@@ -31,6 +32,7 @@ Ship a **lean `CerbiStream` core** plus **optional destination add-ons**, versio
 - **SqlServer** is separate from Azure — `System.Data.SqlClient` / DB destination, not Storage/Service Bus.
 - **OpenTelemetry** is optional — many MEL-only apps do not want the OTel SDK graph.
 - **RabbitMQ / Datadog** are single-vendor packages matching their SDKs.
+- **PostQuantum** is separate from core so net8 consumers without PQ OS support are not forced into a specialized crypto surface; core still ships AES-256-GCM.
 - Cloud **telemetry** registers with `TelemetryProviderFactory` via each add-on’s public `Register()` (also invoked automatically when `CreateTelemetryProvider` runs and the assembly is referenced).
 - Azure **scoring** registers `ScoringServiceFactory.Create` the same way.
 
