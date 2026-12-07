@@ -3,8 +3,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
-## Unreleased
+## [2.0.8] - 2026-12-07
 ### Fixed
+- `AddCerbiStream` with governance enabled now clears sibling MEL providers and defaults to a governed console inner factory when console output is on, so Host/WebApplication first-run logging no longer leaks unredacted PII through the default console.
+- `ForProduction()` without an inner factory prints actionable stderr guidance instead of silently dropping all log output.
+- README / quickstart / installation docs no longer claim unverified “parity / zero overhead”; they cite `RealSinkBenchmarks` numbers and caveats.
+- Example governance JSON updated to the canonical Dashboard Profile format.
+- Package metadata: description, tags, title, icon, release notes pointer; removed unused Moq/NUnit package references from the library project; bumped AWSSDK.S3 to clear NU1603; aligned `System.Text.Encodings.Web` to 10.0.0 with Logging.Console.
+
+### Changed
+- Marked overlapping presets obsolete with guidance: `EnableProductionMode` → `ForProduction`, `EnableBenchmarkMode` → `ForPerformance`, `EnableDeveloperModeWith/WithoutTelemetry` → `EnableDeveloperMode` / `EnableDevModeMinimal`, `AddDevLogging` → `AddCerbiStream`.
+
+### Fixed (carried from 2.0.7 work)
 - Auto-generated `cerbi_governance.json` now uses the canonical Dashboard Profile format accepted by `Cerbi.Governance.Runtime` (no mixed `Version` + `LoggingProfiles` root).
 - Governance/profile failures fail safe inside `ILogger.Log*` instead of throwing to callers.
 - Dev/minimal modes no longer start Azure Service Bus scoring or emit "dropping N events" noise when a queue is not configured.
@@ -17,6 +27,7 @@ The format is based on Keep a Changelog and this project adheres to Semantic Ver
 
 ### Added
 - In-repo `RealSinkBenchmarks` BenchmarkDotNet project that compares CerbiStream against MEL/Serilog/NLog/log4net using real sinks (not no-op providers).
+- First-run governance default unit tests (Host redaction + sibling provider clearing).
 
 ## [1.1.22] - 2026-01-01
 ### Security

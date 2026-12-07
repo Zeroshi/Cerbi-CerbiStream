@@ -2,6 +2,16 @@
 
 Use this file to track changes between releases.
 
+## 2.0.8 - 2026-12-07
+- First-run trustworthiness: governed `AddCerbiStream` clears sibling MEL providers and defaults to a governed console inner sink when console output is enabled.
+- Docs cite `RealSinkBenchmarks` only; removed unverified parity/zero-overhead claims from the README package readme.
+- Package polish: icon, clearer description/tags, AWSSDK.S3 bump, drop unused Moq/NUnit from the library csproj.
+- Obsolete guidance on overlapping preset methods (`EnableProductionMode`, `EnableBenchmarkMode`, developer telemetry presets, `AddDevLogging`).
+
+## 2.0.7 - 2026-12-07
+- Governance defaults / fail-safe logging / quiet unconfigured scoring (#71).
+- Plain logging hot path + `RealSinkBenchmarks` (#74).
+
 ## 2.0.127 - 2026-10-20
 - Prevent original-state formatters from reintroducing redacted structured fields into rendered messages. Standard templates retain positional formatting; changed custom states without a usable template render sanitized JSON.
 - Only add disallowed-field violations for fields present in the record, preserving unrelated violations without equivalent duplicates.

@@ -1,12 +1,16 @@
 {
-  "LoggingProfiles": {
-    "Standard": {
-      "RequiredFields": [ "TimestampUtc", "LogLevel", "ApplicationName", "TransactionType" ],
-      "OptionalFields": [ "CloudProvider", "Region" ]
-    },
-    "Security": {
-      "RequiredFields": [ "TimestampUtc", "UserId_Hashed", "AuthType" ],
-      "OptionalFields": [ "SessionId_Hashed", "Role" ]
-    }
+  "name": "default",
+  "appName": "CerbiStream.Example",
+  "version": "1.0.0",
+  "status": "Published",
+  "allowRelax": false,
+  "disallowedFields": ["password", "ssn", "creditCard", "secret", "token", "apiKey"],
+  "fieldSeverities": {
+    "password": "Forbidden",
+    "ssn": "Forbidden",
+    "creditCard": "Forbidden",
+    "secret": "Forbidden",
+    "token": "Forbidden",
+    "apiKey": "Forbidden"
   }
 }

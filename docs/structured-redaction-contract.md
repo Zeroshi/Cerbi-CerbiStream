@@ -13,16 +13,16 @@ This is not universal text sanitization. Exception contents, literal template te
 
 ## MEL console path
 
-When the Microsoft.Extensions.Logging console provider is registered as the **inner** factory for
-`AddCerbiGovernanceRuntime(...)` (or via `WithInnerFactoryProvider` on `AddCerbiStream`), structured
-template messages are re-rendered with redacted values. Verified shape:
+When governance is enabled, `AddCerbiStream(...)` clears sibling MEL providers and defaults to a
+governed console **inner** factory when `EnableConsoleOutput` is true (developer/testing presets).
+`AddCerbiGovernanceRuntime(...)` and `WithInnerFactoryProvider` use the same inner-factory model.
+Structured template messages are re-rendered with redacted values. Verified shape:
 
 `Order {OrderId} user {ssn} pw {password}` → `Order 7 user ***REDACTED*** pw ***REDACTED***`
 
-Limitation: providers registered as **siblings** of the governance provider (for example
-`builder.Logging.AddConsole(); builder.Logging.AddCerbiStream();` without wrapping console as the
-inner factory) still receive the original ungoverned state. Put sinks behind governance
-(`AddCerbiGovernanceRuntime(innerFactory, ...)`) when rendered console/file text must be redacted.
+Limitation: providers re-added as **siblings** after registration (or custom setups that skip the
+clear/inner defaults) still receive the original ungoverned state. Put sinks behind governance
+(`WithInnerFactoryProvider` / `AddCerbiGovernanceRuntime`) when rendered console/file text must be redacted.
 
 Governance/profile load failures are fail-safe: they are reported to stderr/trace and the original
 event is forwarded to the inner logger. They never throw out of `ILogger.Log*`.

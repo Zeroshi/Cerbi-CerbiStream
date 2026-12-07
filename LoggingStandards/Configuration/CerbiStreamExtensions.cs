@@ -66,6 +66,12 @@ namespace CerbiStream.Configuration
         /// Auto-detects environment variables if set, otherwise uses developer mode defaults.
         /// Creates a default governance policy if none exists.
         /// </summary>
+        /// <remarks>
+        /// When governance is enabled (the default), sibling MEL providers are cleared and
+        /// console is registered as the governed inner sink so Host/WebApplication apps do
+        /// not leak unredacted PII through the default <c>AddConsole</c> provider.
+        /// Wire production sinks with <see cref="CerbiStreamOptions.WithInnerFactoryProvider"/>.
+        /// </remarks>
         /// <example>
         /// <code>
         /// // That's it! One line to add secure, governed logging:
@@ -159,13 +165,17 @@ namespace CerbiStream.Configuration
                 Console.WriteLine($"[CerbiStream.Scoring] TenantId found ({tenantIdFromConfig}) but no queue configured - scoring disabled");
             }
 
-            // If governance is enabled, register GovernanceLoggerProvider; else dev adapter
+            // If governance is enabled, register GovernanceLoggerProvider; else plain MEL adapter.
+            // Sibling providers (Host/WebApplication default AddConsole, AddDebug, etc.) are NOT
+            // governed — clear them and route through an inner factory, matching AddCerbiGovernanceRuntime.
             if (options.EnableGovernanceChecks)
             {
+                builder.ClearProviders();
+                EnsureGovernedInnerFactory(options);
+
                 builder.Services.AddSingleton<ILoggerProvider>(sp =>
                 {
-                    // Use caller-provided inner factory when available; else minimal no-op factory (dev fallback)
-                    var innerFactory = options.InnerFactoryProvider?.Invoke() ?? LoggerFactory.Create(b => { });
+                    var innerFactory = options.InnerFactoryProvider!.Invoke();
                     var profile = string.IsNullOrWhiteSpace(options.GovernanceProfileName) ? "default" : options.GovernanceProfileName;
                     var path = options.GovernanceConfigPath ?? Environment.GetEnvironmentVariable("CERBI_GOVERNANCE_PATH");
                     var adapter = new GovernanceRuntimeAdapter(profile, path, CreateGovernanceSummarySink(options, tenantIdFromConfig));
@@ -333,6 +343,30 @@ namespace CerbiStream.Configuration
                     // Silent fail - governance will use in-memory defaults
                 }
             }
+        }
+
+        /// <summary>
+        /// Default the governed inner factory so zero-config apps emit redacted console output.
+        /// Callers that already set <see cref="CerbiStreamOptions.WithInnerFactoryProvider"/> are left alone.
+        /// </summary>
+        private static void EnsureGovernedInnerFactory(CerbiStreamOptions options)
+        {
+            if (options.InnerFactoryProvider != null)
+                return;
+
+            if (options.EnableConsoleOutput)
+            {
+                options.WithInnerFactoryProvider(() => LoggerFactory.Create(b => b.AddConsole()));
+                return;
+            }
+
+            // Production-style presets disable console; keep a no-op sink unless the caller wires one.
+            options.WithInnerFactoryProvider(() => LoggerFactory.Create(_ => { }));
+            Console.Error.WriteLine(
+                "[CerbiStream] Governance is enabled but no inner sinks were configured and console output is off. " +
+                "Call WithInnerFactoryProvider(() => LoggerFactory.Create(b => { b.AddConsole(); /* or your Serilog/OTel sinks */ })) " +
+                "so redacted logs reach a destination. Sibling providers registered before AddCerbiStream are cleared " +
+                "so they cannot bypass governance.");
         }
 
         private static bool LooksLikeServiceBusConnectionString(string? connectionString)

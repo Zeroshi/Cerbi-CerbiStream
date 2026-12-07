@@ -10,17 +10,23 @@ dotnet add package CerbiStream
 
 ## ⚡ Setup (One Line!)
 
+ASP.NET Core / generic host (`WebApplication` or `Host.CreateApplicationBuilder`):
+
 ```csharp
+using CerbiStream.Configuration;
+
 // Program.cs
 builder.Logging.AddCerbiStream();
 ```
 
+Console apps: `dotnet add package Microsoft.Extensions.Hosting`, then use `Host.CreateApplicationBuilder`.
+
 **That's it!** You now have:
-- ✅ PII protection (passwords, SSNs, credit cards auto-redacted)
-- ✅ Governance policy auto-generated
-- ✅ Console output for development
-- ✅ Ready for production upgrade
-- ✅ **Auto-detects environment variables** for zero-code config changes!
+- ✅ PII protection for default forbidden fields (`password`, `ssn`, `creditCard`, `secret`, `token`, `apiKey`)
+- ✅ Governance policy auto-generated (`cerbi_governance.json`)
+- ✅ **Governed** console output for development (sibling MEL providers are cleared so they cannot bypass redaction)
+- ✅ No Service Bus / scoring network calls unless you configure a real queue
+- ✅ Environment-variable overrides when `CERBISTREAM_*` is set
 
 ## 📝 Usage
 
@@ -49,18 +55,22 @@ builder.Logging.AddCerbiStream(); // Uses EnableDeveloperMode() automatically
 
 ### Production
 ```csharp
-builder.Logging.AddCerbiStream(o => o.ForProduction());
+builder.Logging.AddCerbiStream(o => o
+    .ForProduction()
+    .WithInnerFactoryProvider(() => LoggerFactory.Create(b => b.AddConsole())));
 ```
+`ForProduction()` turns console off and clears sibling providers. Always supply sinks via `WithInnerFactoryProvider`.
 
 ### Testing
 ```csharp
 builder.Logging.AddCerbiStream(o => o.ForTesting());
 ```
 
-### High Performance
+### High Performance (benchmark floor — no output)
 ```csharp
 builder.Logging.AddCerbiStream(o => o.ForPerformance());
 ```
+This disables console, governance, and queue. It is not a production logging setup.
 
 ---
 
@@ -158,9 +168,20 @@ kubectl set env deployment/myapp CERBISTREAM_QUEUE_ENABLED=false
 builder.Logging.AddCerbiStream(options => options
     .ForProduction()
     .WithGovernanceProfile("myapp")
+    .WithInnerFactoryProvider(() => LoggerFactory.Create(b => b.AddConsole()))
     .WithQueueRetries(true, retryCount: 5)
     .WithAesEncryption());
 ```
+
+### Which sinks are governed?
+
+| Registration | Governed? |
+|--------------|-----------|
+| Default `AddCerbiStream()` (clears siblings, console as inner) | Yes |
+| Sinks via `WithInnerFactoryProvider` / `AddCerbiGovernanceRuntime` | Yes |
+| `builder.Logging.AddConsole()` **before/after** without clearing / wrapping | **No** — bypasses redaction |
+
+See [structured-redaction-contract.md](structured-redaction-contract.md).
 
 ## 📁 Governance Policy (Auto-Generated)
 
