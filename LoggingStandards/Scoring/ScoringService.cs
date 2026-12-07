@@ -44,7 +44,6 @@ namespace CerbiStream.Scoring
     public static class ScoringServiceFactory
     {
         private static readonly object LoadGate = new();
-        private static bool _azureProbed;
         private static Func<ScoringOptions, ServiceBusOptions, IScoringService>? _create;
 
         /// <summary>
@@ -78,10 +77,12 @@ namespace CerbiStream.Scoring
 
         private static void EnsureAzureAddonLoaded()
         {
-            if (_azureProbed) return;
+            // If a factory is already present (custom or default), nothing to do.
+            if (_create != null) return;
+
             lock (LoadGate)
             {
-                if (_azureProbed) return;
+                if (_create != null) return;
                 try
                 {
                     var type = Type.GetType("CerbiStream.Azure.CerbiStreamAzure, CerbiStream.Azure", throwOnError: false);
@@ -92,7 +93,6 @@ namespace CerbiStream.Scoring
                 {
                     // Azure add-on not referenced.
                 }
-                _azureProbed = true;
             }
         }
     }
