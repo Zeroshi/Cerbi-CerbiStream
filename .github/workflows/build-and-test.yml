@@ -2,9 +2,9 @@ name: build-and-test
 
 on:
   push:
-    branches: [ master, main ]
+    branches: [ master, main, 'release/**' ]
   pull_request:
-    branches: [ master, main ]
+    branches: [ master, main, 'release/**' ]
 
 jobs:
   build:
@@ -109,9 +109,9 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          packages=(artifacts/nupkgs/CerbiStream.3.0.0.nupkg)
+          packages=(artifacts/nupkgs/CerbiStream.3.0.1.nupkg)
           if [ "${#packages[@]}" -ne 1 ]; then
-            echo "Expected exactly one CerbiStream 3.0.0 nupkg, found ${#packages[@]}"
+            echo "Expected exactly one CerbiStream 3.0.1 nupkg, found ${#packages[@]}"
             printf '%s\n' artifacts/nupkgs/* || true
             exit 1
           fi
