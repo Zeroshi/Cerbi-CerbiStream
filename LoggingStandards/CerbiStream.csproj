@@ -31,15 +31,15 @@
     <PackageReference Include="Cerbi.Governance.Runtime" Version="2.0.43" />
     <PackageReference Include="CerbiShield.Contracts" Version="1.3.1" />
     <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.0" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.0" />
-    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="11.0.0" />
     <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.0" />
     <!-- Required at runtime by Cerbi.Governance.Runtime FileGovernanceSource; keep public so ProjectReference consumers resolve it. -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="Polly" Version="8.6.3" />
     <PackageReference Include="System.Configuration.ConfigurationManager" Version="9.0.8" />
     <!-- Pin above the CVE-2021-26701 floor; aligned with Microsoft.Extensions.Logging.Console 10.0.0. -->
-    <PackageReference Include="System.Text.Encodings.Web" Version="10.0.0" />
+    <PackageReference Include="System.Text.Encodings.Web" Version="11.0.0" />
     <PackageReference Include="System.Diagnostics.EventLog" Version="9.0.8" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.8" />
     <PackageReference Include="Microsoft.AspNetCore.Http.Abstractions" Version="2.2.0" />
