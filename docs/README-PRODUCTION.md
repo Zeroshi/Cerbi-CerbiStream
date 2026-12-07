@@ -68,7 +68,8 @@ Environment variables (production):
 - Symptoms: PII not redacted
  - Check profile name mismatch
  - Verify DisallowedFields or FieldSeverities contains the field
- - Confirm governance provider is registered before other providers
+ - Confirm `AddCerbiStream()` is used so providers are wrapped (or use `AddCerbiGovernanceRuntime` with an explicit inner factory)
+ - Prefer `AddCerbiStream()` defaults in development; exclude sinks only via `WithUngovernedProvider<T>()`
 
 - Symptoms: Exception or no effect
  - Validate that `CERBI_GOVERNANCE_PATH` points to an accessible file

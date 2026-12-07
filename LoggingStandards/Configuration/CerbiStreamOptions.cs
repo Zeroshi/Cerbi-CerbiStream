@@ -177,6 +177,21 @@ namespace CerbiStream.Logging.Configuration
         public string GovernanceProfileName { get; private set; } = "default";
         public string? GovernanceConfigPath { get; private set; }
         public Func<ILoggerFactory>? InnerFactoryProvider { get; set; }
+
+        /// <summary>
+        /// Provider types excluded from governance wrapping (intentional ungoverned sinks).
+        /// </summary>
+        public System.Collections.Generic.IReadOnlyCollection<System.Type> UngovernedProviderTypes => _ungovernedProviderTypes;
+
+        private readonly System.Collections.Generic.HashSet<System.Type> _ungovernedProviderTypes = new();
+
+        /// <summary>
+        /// Obsolete clear-siblings opt-out. Governance now wraps providers instead of clearing them.
+        /// Use <see cref="WithUngovernedProvider{TProvider}"/> for an intentional ungoverned sink.
+        /// </summary>
+        [System.Obsolete("AddCerbiStream no longer clears sibling providers; it wraps them. Use WithUngovernedProvider<T>() to exclude a sink from governance.")]
+        public bool PreserveSiblingProviders { get; private set; }
+
         public string? GovernanceSummaryEndpoint { get; private set; }
         public string? GovernanceSummaryApiKey { get; private set; }
         public string? GovernanceSummaryTenantId { get; private set; }
@@ -371,18 +386,29 @@ namespace CerbiStream.Logging.Configuration
             return this;
         }
 
+        /// <summary>
+        /// Enables or disables runtime governance validation and redaction.
+        /// When enabled, <c>AddCerbiStream</c> wraps every registered <see cref="ILoggerProvider"/> (use
+        /// <see cref="WithUngovernedProvider{TProvider}"/> to exclude a sink).
+        /// </summary>
         public CerbiStreamOptions WithGovernanceChecks(bool enabled = true)
         {
             EnableGovernanceChecks = enabled;
             return this;
         }
 
+        /// <summary>
+        /// Disables (default true) or re-enables outbound queue/scoring sends.
+        /// </summary>
         public CerbiStreamOptions WithDisableQueue(bool disabled = true)
         {
             DisableQueueSending = disabled;
             return this;
         }
 
+        /// <summary>
+        /// Supplies a custom governance validation hook and enables governance checks.
+        /// </summary>
         public CerbiStreamOptions WithGovernanceValidator(Func<string, Dictionary<string, object>, bool> validator)
         {
             GovernanceValidator = validator;
@@ -390,25 +416,87 @@ namespace CerbiStream.Logging.Configuration
             return this;
         }
 
-        // NEW: Fluent config for governance path
+        /// <summary>
+        /// Selects the profile name loaded from <c>cerbi_governance.json</c> (default: <c>default</c>).
+        /// </summary>
         public CerbiStreamOptions WithGovernanceProfile(string profileName)
         {
             GovernanceProfileName = string.IsNullOrWhiteSpace(profileName) ? "default" : profileName;
             return this;
         }
 
+        /// <summary>
+        /// Sets an explicit path to the governance policy file (overrides <c>CERBI_GOVERNANCE_PATH</c>).
+        /// </summary>
         public CerbiStreamOptions WithGovernanceConfigPath(string? path)
         {
             GovernanceConfigPath = path;
             return this;
         }
 
+        /// <summary>
+        /// Legacy helper for <see cref="Microsoft.Extensions.Logging.CerbiGovernanceRuntimeExtensions.AddCerbiGovernanceRuntime"/>.
+        /// With <c>AddCerbiStream</c>, prefer registering sinks on the logging builder; they are wrapped automatically.
+        /// When set, the factory's providers are also registered and wrapped with the host providers.
+        /// </summary>
         public CerbiStreamOptions WithInnerFactoryProvider(Func<ILoggerFactory> provider)
         {
             InnerFactoryProvider = provider;
             return this;
         }
 
+        /// <summary>
+        /// Excludes a provider type from governance wrapping. That sink receives original (ungoverned) events.
+        /// </summary>
+        /// <typeparam name="TProvider">Concrete <see cref="ILoggerProvider"/> type to leave ungoverned.</typeparam>
+        public CerbiStreamOptions WithUngovernedProvider<TProvider>()
+            where TProvider : ILoggerProvider
+        {
+            _ungovernedProviderTypes.Add(typeof(TProvider));
+            return this;
+        }
+
+        /// <summary>
+        /// Excludes a provider type from governance wrapping. That sink receives original (ungoverned) events.
+        /// </summary>
+        public CerbiStreamOptions WithUngovernedProvider(Type providerType)
+        {
+            if (providerType is null) throw new ArgumentNullException(nameof(providerType));
+            if (!typeof(ILoggerProvider).IsAssignableFrom(providerType))
+                throw new ArgumentException($"Type {providerType.FullName} does not implement ILoggerProvider.", nameof(providerType));
+            _ungovernedProviderTypes.Add(providerType);
+            return this;
+        }
+
+        /// <summary>
+        /// Returns true when <paramref name="provider"/> was opted out of governance wrapping.
+        /// </summary>
+        public bool IsUngovernedProvider(ILoggerProvider provider)
+        {
+            if (provider is null) return false;
+            var type = provider.GetType();
+            foreach (var excluded in _ungovernedProviderTypes)
+            {
+                if (excluded.IsAssignableFrom(type))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Obsolete. Governance wraps siblings instead of clearing them.
+        /// Use <see cref="WithUngovernedProvider{TProvider}"/> for intentional ungoverned sinks.
+        /// </summary>
+        [System.Obsolete("AddCerbiStream no longer clears sibling providers; it wraps them. Use WithUngovernedProvider<T>() to exclude a sink from governance.")]
+        public CerbiStreamOptions WithPreserveSiblingProviders(bool preserve = true)
+        {
+            PreserveSiblingProviders = preserve;
+            return this;
+        }
+
+        /// <summary>
+        /// Configures optional HTTP shipping of aggregate governance summary events.
+        /// </summary>
         public CerbiStreamOptions WithGovernanceSummary(
             string endpoint,
             string? tenantId = null,
@@ -537,6 +625,10 @@ namespace CerbiStream.Logging.Configuration
                 throw new ArgumentException("Both EncryptionKey and EncryptionIV must be provided together.");
         }
 
+        /// <summary>
+        /// Legacy production preset. Prefer <see cref="ForProduction"/>, which also enables retries and full mode.
+        /// </summary>
+        [Obsolete("Use ForProduction() instead. EnableProductionMode() does not enable queue retries or full mode.")]
         public CerbiStreamOptions EnableProductionMode()
         {
             return WithTelemetryLogging(true)
@@ -547,6 +639,10 @@ namespace CerbiStream.Logging.Configuration
                 .WithDisableQueue(false);
         }
 
+        /// <summary>
+        /// Legacy alias for the performance preset. Prefer <see cref="ForPerformance"/>.
+        /// </summary>
+        [Obsolete("Use ForPerformance() instead.")]
         public CerbiStreamOptions EnableBenchmarkMode()
         {
             return WithConsoleOutput(false)
@@ -556,6 +652,11 @@ namespace CerbiStream.Logging.Configuration
                 .WithDisableQueue(true);
         }
 
+        /// <summary>
+        /// Developer console + telemetry enrichment with governance disabled.
+        /// Prefer <see cref="EnableDeveloperMode"/> when you want PII protection in development.
+        /// </summary>
+        [Obsolete("Prefer EnableDeveloperMode() (governance on). This preset disables governance/redaction.")]
         public CerbiStreamOptions EnableDeveloperModeWithTelemetry()
         {
             return WithTelemetryLogging(true)
@@ -565,6 +666,11 @@ namespace CerbiStream.Logging.Configuration
                 .WithGovernanceChecks(false);
         }
 
+        /// <summary>
+        /// Developer console without telemetry enrichment; governance disabled.
+        /// Prefer <see cref="EnableDeveloperMode"/> for governed development, or <see cref="EnableDevModeMinimal"/> for a plain console adapter.
+        /// </summary>
+        [Obsolete("Prefer EnableDeveloperMode() (governance on) or EnableDevModeMinimal() (plain console adapter). This preset disables governance/redaction.")]
         public CerbiStreamOptions EnableDeveloperModeWithoutTelemetry()
         {
             return WithTelemetryLogging(false)
@@ -574,6 +680,10 @@ namespace CerbiStream.Logging.Configuration
                 .WithGovernanceChecks(false);
         }
 
+        /// <summary>
+        /// Plain MEL console adapter with governance, queue, and enrichment off.
+        /// Useful for micro-benchmarks; not a governed logging setup.
+        /// </summary>
         public CerbiStreamOptions EnableDevModeMinimal()
         {
             return WithTelemetryLogging(false)
@@ -610,10 +720,14 @@ namespace CerbiStream.Logging.Configuration
         }
 
         /// <summary>
-        /// 🏭 Production-ready configuration with full governance, telemetry, and queue enabled.
+        /// Production-ready configuration with full governance and enrichment.
+        /// CerbiStream’s own console flag is off; register host sinks normally — they are wrapped.
+        /// Queue/scoring stay inactive until <see cref="WithQueue"/> is given a real Azure Service Bus connection string
+        /// (<c>Endpoint=sb://...</c>). Default <c>localhost</c> does not open network connections.
         /// </summary>
         /// <example>
         /// <code>
+        /// builder.Logging.AddConsole();
         /// builder.Logging.AddCerbiStream(o => o.ForProduction());
         /// </code>
         /// </example>
@@ -646,17 +760,20 @@ namespace CerbiStream.Logging.Configuration
         }
 
         /// <summary>
-        /// ⚡ Maximum performance - all enrichment disabled.
+        /// Maximum performance floor: console, governance, enrichment, and queue all off.
+        /// This is a no-output benchmark preset, not a production logging configuration.
         /// </summary>
         /// <example>
         /// <code>
         /// builder.Logging.AddCerbiStream(o => o.ForPerformance());
         /// </code>
         /// </example>
+#pragma warning disable CS0618 // Prefer ForPerformance over obsolete EnableBenchmarkMode alias
         public CerbiStreamOptions ForPerformance()
         {
             return EnableBenchmarkMode();
         }
+#pragma warning restore CS0618
 
         public bool ValidateLog(string profileName, Dictionary<string, object> logData)
         {

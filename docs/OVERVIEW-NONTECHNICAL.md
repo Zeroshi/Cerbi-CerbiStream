@@ -20,7 +20,7 @@ What you need
 Benefits
 - Reduces risk of personal data leakage
 - Helps compliance and audits
-- Minimal overhead for developers
+- Measured overhead documented in `RealSinkBenchmarks` (plain adapter is competitive with MEL console; governance adds policy cost)
 
 Who uses this
 - Developers who write apps

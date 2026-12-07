@@ -1,51 +1,85 @@
 # Installation and Setup
 
-This guide walks you through installing and wiring CerbiStream for .NET8 applications.
+Supported frameworks: **.NET 8, .NET 9, and .NET 10**.
 
-Supported frameworks: .NET8
+## 1) Install the package
 
-1) Install NuGet packages
-- Application consuming logs typically references the NuGet packages:
- - CerbiStream (main logging package)
- - Cerbi.Governance.Runtime (runtime governance)
-- Using CLI:
- - dotnet add package CerbiStream
- - dotnet add package Cerbi.Governance.Runtime
+```bash
+dotnet add package CerbiStream
+```
 
-If you are compiling this repository directly, add a project reference to `LoggingStandards/CerbiStream.csproj`.
+Console apps that use `Host.CreateApplicationBuilder` also need:
 
-2) Add governance runtime to logging
-Use the provided extension to wrap your logging pipeline with governance validation/redaction.
+```bash
+dotnet add package Microsoft.Extensions.Hosting
+```
 
-Example (Program.cs):
+`Cerbi.Governance.Runtime` is already a dependency of CerbiStream; you do not need to add it separately for the default path.
 
+If you are developing this repository, reference `LoggingStandards/CerbiStream.csproj` instead of the NuGet package.
+
+## 2) One-line setup (recommended)
+
+```csharp
+using CerbiStream.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using CerbiStream.GovernanceRuntime.Governance;
 
 var builder = Host.CreateApplicationBuilder(args);
-
-// Inner factory holds your sinks/targets (console, providers, etc.)
-var innerFactory = LoggerFactory.Create(b =>
-{
- b.AddConsole();
- // Add other providers here (AppInsights, Serilog, etc.)
-});
-
-// Attach Cerbi governance runtime (profile "default"); path can be null to auto-resolve
-builder.Logging.AddCerbiGovernanceRuntime(innerFactory, profileName: "default");
+builder.Logging.AddCerbiStream();
 
 var app = builder.Build();
 var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("demo");
 
 logger.LogInformation("{ssn} {userId}", "111-22-3333", "u1");
+// Console shows: ***REDACTED*** u1
 
+await app.RunAsync();
+```
+
+ASP.NET Core:
+
+```csharp
+using CerbiStream.Configuration;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Logging.AddCerbiStream();
+var app = builder.Build();
 app.Run();
+```
 
-3) Provide a governance policy file
-Create a JSON file named `cerbi_governance.json` alongside your app or set `CERBI_GOVERNANCE_PATH` to point to it.
+`AddCerbiStream()` enables governance by default, creates `cerbi_governance.json` if missing, and **wraps every registered `ILoggerProvider`** (**2.1.0+**) so Host defaults and your sinks keep flowing while PII is redacted. Exclude a sink with `WithUngovernedProvider<T>()` — see [CHANGELOG migration](../CHANGELOG.md#migration-from-20x).
 
-Example `cerbi_governance.json` (canonical Dashboard Profile format):
+## 3) Production sinks
+
+Register sinks on the logging builder as usual:
+
+```csharp
+using CerbiStream.Configuration;
+
+builder.Logging.AddConsole();
+// builder.Logging.AddSerilog(...);
+builder.Logging.AddCerbiStream(o => o
+    .ForProduction()
+    .WithGovernanceProfile("default"));
+```
+
+Lower-level API (clears host providers and writes only to an inner factory you supply):
+
+```csharp
+using Microsoft.Extensions.Logging;
+
+var innerFactory = LoggerFactory.Create(b => b.AddConsole());
+builder.Logging.AddCerbiGovernanceRuntime(innerFactory, profileName: "default");
+```
+
+## 4) Governance policy file
+
+Create `cerbi_governance.json` next to the app, or set `CERBI_GOVERNANCE_PATH`.
+
+Canonical Dashboard Profile format:
+
 ```json
 {
   "name": "default",
@@ -56,16 +90,12 @@ Example `cerbi_governance.json` (canonical Dashboard Profile format):
 }
 ```
 
-Legacy `LoggingProfiles` wrappers remain supported when a profile name is supplied and the
-document root does not also include canonical Profile members such as `Version` or `Name`.
+Legacy `LoggingProfiles` wrappers remain supported when a profile name is supplied and the document root does not also include canonical Profile members such as `Version` or `Name`.
 
-4) Configure runtime path (optional)
-- Environment variable: `CERBI_GOVERNANCE_PATH` can point to an absolute path for your policy file.
-- Constructor override: `AddCerbiGovernanceRuntime(..., configPath: "path/to/policy.json")`.
+## 5) Production checklist (quick)
 
-5) Production checklist (quick)
-- Use a stable profile name (for example, "default" or your app/service name).
-- Keep the policy file in a controlled location and use CI to validate changes.
-- Enable file fallback or durable sinks where appropriate.
-- Ensure PII fields are listed in DisallowedFields or flagged Forbidden.
-- Consider emitting governance tags to your SIEM for auditability.
+- Use a stable profile name (for example, `default` or your service name).
+- Keep the policy file in a controlled location and validate changes in CI.
+- Register real sinks on the logging builder (they are wrapped) or use `AddCerbiGovernanceRuntime` for an explicit inner factory.
+- List PII fields in `disallowedFields` or mark them `Forbidden`.
+- Configure Azure Service Bus scoring only with a real `Endpoint=sb://...` connection string; `localhost` does not open a connection.

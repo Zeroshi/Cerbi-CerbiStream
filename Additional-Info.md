@@ -203,18 +203,20 @@ Logs will be written to disk in encrypted format when queue delivery fails:
 You can also use preconfigured modes to simplify setup:
 
 ```csharp
-options.EnableDevModeMinimal();             // Console only, no metadata, no governance
-options.EnableDeveloperModeWithoutTelemetry(); // Metadata injected, no telemetry
-options.EnableDeveloperModeWithTelemetry();    // Metadata + telemetry, governance disabled
-options.EnableProductionMode();               // Full governance, encryption, telemetry
-options.EnableBenchmarkMode();                // No outputs, for performance testing
+options.EnableDeveloperMode();   // Preferred default: console + governance
+options.ForProduction();         // Governance on; register host sinks normally (they are wrapped)
+options.ForTesting();            // Governance on, no queue
+options.ForPerformance();        // No console/governance/queue (benchmark floor)
+options.EnableDevModeMinimal();  // Plain console adapter, governance off
+// Legacy aliases (obsolete): EnableProductionMode, EnableBenchmarkMode,
+// EnableDeveloperModeWithTelemetry, EnableDeveloperModeWithoutTelemetry
 ```
 
 ## Benchmarking
 
-* **Performance**: Faster than Microsoft.Extensions.Logging and comparable to Serilog.
-* **Memory Usage**: Minimal footprint, even with encryption.
-* **Benchmarks**: See [CerbiStream Benchmark Tests](https://github.com/Zeroshi/CerbiStream.BenchmarkTests)
+* Prefer in-repo [`RealSinkBenchmarks`](RealSinkBenchmarks/BENCHMARKS.md) (real console sinks).
+* On the measured .NET 9 Linux run, plain CerbiStream DevMinimal was ~768 ns / 335 B vs MEL console ~825 ns / 312 B. See that file for caveats.
+* The external [CerbiStream.BenchmarkTests](https://github.com/Zeroshi/CerbiStream.BenchmarkTests) suite uses disabled no-op providers — do not treat those figures as production overhead.
 
 ## Contributing
 

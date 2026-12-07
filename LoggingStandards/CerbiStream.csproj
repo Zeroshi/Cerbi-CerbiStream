@@ -8,23 +8,24 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <NoWarn>1591;0105</NoWarn>
 
-    <Title>CerbiStream.Logging</Title>
+    <Title>CerbiStream</Title>
     <Authors>Thomas Nelson; Cerbi</Authors>
     <Company>Cerbi LLC</Company>
     <Description>
-      CerbiStream.Logging - Secure, Scalable, and Standardized Logging for Modern Applications.
+      Developer-first logging governance for .NET: validate, redact, and tag structured logs before they leave the process. Works with Microsoft.Extensions.Logging, Serilog, and OpenTelemetry.
     </Description>
     <PackageProjectUrl>https://cerbi.io</PackageProjectUrl>
     <RepositoryUrl>https://github.com/Zeroshi/Cerbi-CerbiStream</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>
-      CerbiStream; Logging; Structured Logging; Secure Logging; Cloud Logging; Enterprise Logging;
-      Governance; Observability; Telemetry; .NET Logging; Logging Framework; Performance Logging;
+      CerbiStream; Logging; Structured Logging; Secure Logging; PII; Redaction; Governance;
+      Observability; Telemetry; .NET Logging; Serilog; OpenTelemetry;
     </PackageTags>
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
-    <Version>2.0.7</Version>
+    <PackageIcon>icon.png</PackageIcon>
+    <Version>2.1.0</Version>
 
     <!-- NuGet metadata -->
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
@@ -34,14 +35,14 @@
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <RepositoryBranch>master</RepositoryBranch>
-    <PackageReleaseNotes>See docs/RELEASE-NOTES.md</PackageReleaseNotes>
+    <PackageReleaseNotes>See CHANGELOG.md and docs/RELEASE-NOTES.md</PackageReleaseNotes>
     <NeutralLanguage>en-US</NeutralLanguage>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="AWSSDK.CloudWatchLogs" Version="4.0.14.5" />
     <PackageReference Include="AWSSDK.Kinesis" Version="4.0.8" />
-    <PackageReference Include="AWSSDK.S3" Version="4.0.6.14" />
+    <PackageReference Include="AWSSDK.S3" Version="4.0.7" />
     <PackageReference Include="AWSSDK.SQS" Version="4.0.2.14" />
     <PackageReference Include="Azure.Core" Version="1.47.3" />
     <PackageReference Include="Azure.Messaging.ServiceBus" Version="7.20.1" />
@@ -63,16 +64,16 @@
     <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.0" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.0" />
-    <PackageReference Include="Moq" Version="4.20.72" PrivateAssets="All" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.0" />
     <!-- Required at runtime by Cerbi.Governance.Runtime FileGovernanceSource; keep public so ProjectReference consumers resolve it. -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
-    <PackageReference Include="NUnit" Version="4.4.0" PrivateAssets="All" />
     <PackageReference Include="OpenTelemetry" Version="1.16.0" />
     <PackageReference Include="OpenTelemetry.Exporter.Console" Version="1.16.0" />
     <PackageReference Include="Polly" Version="8.6.3" />
     <PackageReference Include="RabbitMQ.Client" Version="7.1.2" />
     <PackageReference Include="System.Configuration.ConfigurationManager" Version="9.0.8" />
-    <PackageReference Include="System.Text.Encodings.Web" Version="8.0.0" />
+    <!-- Pin above the CVE-2021-26701 floor; aligned with Microsoft.Extensions.Logging.Console 10.0.0. -->
+    <PackageReference Include="System.Text.Encodings.Web" Version="10.0.0" />
     <PackageReference Include="System.Data.SqlClient" Version="4.9.0" />
     <PackageReference Include="System.Diagnostics.EventLog" Version="9.0.8" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.8" />
@@ -83,6 +84,7 @@
   <ItemGroup>
     <None Include="..\LICENSE" Pack="true" PackagePath="\" />
     <None Include="..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\icon.png" Pack="true" PackagePath="\" />
   </ItemGroup>
 
 </Project>

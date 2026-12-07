@@ -10,17 +10,25 @@ dotnet add package CerbiStream
 
 ## ⚡ Setup (One Line!)
 
+ASP.NET Core / generic host (`WebApplication` or `Host.CreateApplicationBuilder`):
+
 ```csharp
+using CerbiStream.Configuration;
+
 // Program.cs
 builder.Logging.AddCerbiStream();
 ```
 
+Console apps: `dotnet add package Microsoft.Extensions.Hosting`, then use `Host.CreateApplicationBuilder`.
+
 **That's it!** You now have:
-- ✅ PII protection (passwords, SSNs, credit cards auto-redacted)
-- ✅ Governance policy auto-generated
-- ✅ Console output for development
-- ✅ Ready for production upgrade
-- ✅ **Auto-detects environment variables** for zero-code config changes!
+- ✅ PII protection for default forbidden fields (`password`, `ssn`, `creditCard`, `secret`, `token`, `apiKey`)
+- ✅ Governance policy auto-generated (`cerbi_governance.json`)
+- ✅ **Every registered logger provider is wrapped** so Host defaults and your sinks keep flowing and are redacted (**2.1.0**)
+- ✅ No Service Bus / scoring network calls unless you configure a real queue
+- ✅ Environment-variable overrides when `CERBISTREAM_*` is set
+
+**Migration (≤2.0.x → 2.1.0):** `AddCerbiStream` no longer clears siblings — it wraps them. Keep `AddConsole` / Seq / App Insights as usual. For an intentional ungoverned sink use `WithUngovernedProvider<T>()`. See [CHANGELOG migration](../CHANGELOG.md#migration-from-20x).
 
 ## 📝 Usage
 
@@ -49,18 +57,21 @@ builder.Logging.AddCerbiStream(); // Uses EnableDeveloperMode() automatically
 
 ### Production
 ```csharp
+builder.Logging.AddConsole(); // or your Seq / App Insights / Serilog providers
 builder.Logging.AddCerbiStream(o => o.ForProduction());
 ```
+`ForProduction()` turns CerbiStream’s own console flag off; your registered providers still receive governed output.
 
 ### Testing
 ```csharp
 builder.Logging.AddCerbiStream(o => o.ForTesting());
 ```
 
-### High Performance
+### High Performance (benchmark floor — no output)
 ```csharp
 builder.Logging.AddCerbiStream(o => o.ForPerformance());
 ```
+This disables console, governance, and queue. It is not a production logging setup.
 
 ---
 
@@ -155,12 +166,24 @@ kubectl set env deployment/myapp CERBISTREAM_QUEUE_ENABLED=false
 ## 🔧 Custom Configuration
 
 ```csharp
+builder.Logging.AddConsole();
 builder.Logging.AddCerbiStream(options => options
     .ForProduction()
     .WithGovernanceProfile("myapp")
     .WithQueueRetries(true, retryCount: 5)
     .WithAesEncryption());
 ```
+
+### Which sinks are governed?
+
+| Registration | Governed? |
+|--------------|-----------|
+| Host defaults + `AddConsole` / Seq / App Insights / custom providers with `AddCerbiStream` | Yes (wrapped in 2.1.0+) |
+| `WithFileFallback` when governance is on | Yes |
+| `WithUngovernedProvider<T>()` | **No** — intentional bypass |
+| `AddCerbiGovernanceRuntime(innerFactory, …)` | Only the inner factory (API still clears host providers) |
+
+See [structured-redaction-contract.md](structured-redaction-contract.md) and [CHANGELOG migration](../CHANGELOG.md#migration-from-20x).
 
 ## 📁 Governance Policy (Auto-Generated)
 

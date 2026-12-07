@@ -8,14 +8,16 @@ This guide lists common issues and resolutions for both developers and operators
 - Moq/xUnit missing (tests): The UnitTests project references xUnit, Moq, and Castle.Core. Run `dotnet restore` at the solution root.
 
 ## Runtime issues
-- Governance not applied
- - Ensure AddCerbiGovernanceRuntime is called during startup
- - Confirm inner factory has providers and is passed to the wrapper
- - Verify profile name and policy path
+- Governance not applied / PII still visible in console
+ - Prefer `builder.Logging.AddCerbiStream()` (**2.1.0+** wraps every registered provider)
+ - Check you did not call `WithUngovernedProvider<T>()` for that sink
+ - Verify profile name and policy path (`CERBI_GOVERNANCE_PATH` or app base directory)
+ - Upgrading from ≤2.0.x? See [CHANGELOG migration](../CHANGELOG.md#migration-from-20x)
 
 - Redaction not happening
- - Field might not be listed in DisallowedFields or Forbidden under FieldSeverities
- - Violation codes must be "ForbiddenField" or "DisallowedFieldPresent"
+ - Field might not be listed in `disallowedFields` or marked `Forbidden` under `fieldSeverities`
+ - Default profile does **not** redact `email` — add it explicitly if needed
+ - Violation codes commonly include `ForbiddenField` / disallowed-field equivalents from the runtime
 
 - Policy changes not taking effect
  - GovernanceRuntimeAdapter caches fields until file timestamp changes; touch or rewrite the file

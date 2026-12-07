@@ -22,13 +22,17 @@ public class InfrastructureTests
  // CerbiStreamOptions should be registered as a singleton
  var options = provider.GetService<CerbiStreamOptions>();
  Assert.NotNull(options);
+ Assert.True(options!.EnableGovernanceChecks);
 
- // Logger provider should be registered (CerbiStreamLoggerProvider or GovernanceLoggerProvider)
- var providers = provider.GetServices<ILoggerProvider>().ToList();
- Assert.Contains(providers, p => 
-  p.GetType().Name.Contains("CerbiStreamLoggerProvider") || 
-  p.GetType().Name.Contains("GovernanceLoggerProvider") ||
-  p.GetType().Name.Contains("CerbiStream"));
+ // Governance wraps providers inside ILoggerFactory (not a separate DI ILoggerProvider).
+ var factory = provider.GetService<ILoggerFactory>();
+ Assert.NotNull(factory);
+ Assert.Contains("AdapterOwningLoggerFactory", factory!.GetType().Name);
+ Assert.NotNull(provider.GetService<CerbiStream.GovernanceRuntime.Governance.GovernanceRuntimeAdapter>());
+
+ // Logging should work (empty DI provider list is OK — wrap-all synthesizes a console when needed).
+ var logger = factory.CreateLogger("infra");
+ logger.LogInformation("ping {ssn}", "111-11-1111");
 
  // HealthHostedService should be registered as an IHostedService
  var hosted = provider.GetServices<IHostedService>().ToList();

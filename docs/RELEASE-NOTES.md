@@ -2,6 +2,19 @@
 
 Use this file to track changes between releases.
 
+## 2.1.0 - 2026-12-07
+- Behavior change: governed `AddCerbiStream` **wraps every registered `ILoggerProvider`** (does not clear siblings). Host defaults and user sinks keep flowing and are redacted. Version is **2.1.0** (not 2.0.8) so NuGet sorts above published `2.0.111`.
+- Migration: keep `AddConsole` / Seq / App Insights / file as usual; use `WithUngovernedProvider<T>()` for an intentional ungoverned sink.
+- `WithFileFallback` under governance is wrapped like any other provider (redacted).
+- Multi-cloud PackageReferences unchanged in this release; see `docs/DEPENDENCY-SPLIT.md` for the proposed optional package split.
+- Docs cite `RealSinkBenchmarks` only; removed unverified parity/zero-overhead claims from the README package readme.
+- Package polish: icon, clearer description/tags, AWSSDK.S3 bump, drop unused Moq/NUnit from the library csproj.
+- Obsolete guidance on overlapping preset methods (`EnableProductionMode`, `EnableBenchmarkMode`, developer telemetry presets, `AddDevLogging`).
+
+## 2.0.7 - 2026-12-07
+- Governance defaults / fail-safe logging / quiet unconfigured scoring (#71).
+- Plain logging hot path + `RealSinkBenchmarks` (#74).
+
 ## 2.0.127 - 2026-10-20
 - Prevent original-state formatters from reintroducing redacted structured fields into rendered messages. Standard templates retain positional formatting; changed custom states without a usable template render sanitized JSON.
 - Only add disallowed-field violations for fields present in the record, preserving unrelated violations without equivalent duplicates.

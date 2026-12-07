@@ -48,9 +48,9 @@ namespace CerbiStream.Tests
         }
 
         [Fact]
-        public void EnableBenchmarkMode_ShouldSetAllFlagsCorrectly()
+        public void ForPerformance_ShouldSetAllFlagsCorrectly()
         {
-            var options = new CerbiStreamOptions().EnableBenchmarkMode();
+            var options = new CerbiStreamOptions().ForPerformance();
             Assert.True(options.IsBenchmarkMode);
         }
 
@@ -61,6 +61,7 @@ namespace CerbiStream.Tests
             Assert.True(options.IsMinimalMode);
         }
 
+#pragma warning disable CS0618 // Exercise obsolete presets still covered for compatibility
         [Fact]
         public void EnableDeveloperModeWithTelemetry_ShouldSetCorrectFlags()
         {
@@ -74,6 +75,7 @@ namespace CerbiStream.Tests
             var options = new CerbiStreamOptions().EnableDeveloperModeWithoutTelemetry();
             Assert.True(options.IsDevWithoutTelemetry);
         }
+#pragma warning restore CS0618
 
         [Fact]
         public void ShouldSkipQueueSend_WhenQueueDisabled_ShouldReturnTrue()

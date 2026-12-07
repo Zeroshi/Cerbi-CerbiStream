@@ -11,22 +11,43 @@ using System.Collections.Concurrent;
 
 namespace CerbiStream.GovernanceRuntime.Governance;
 
-public sealed class GovernanceLoggerProvider : ILoggerProvider
+public sealed class GovernanceLoggerProvider : ILoggerProvider, ISupportExternalScope
 {
     private readonly ILoggerFactory _innerFactory;
+    private readonly ILoggerProvider? _wrappedProvider;
     private readonly GovernanceRuntimeAdapter _adapter;
     private readonly CerbiStreamOptions? _options;
     private readonly IScoringService? _ScoringService;
+    private readonly bool _ownsAdapter;
+    private readonly bool _ownsInnerFactory;
+    private readonly bool _ownsScoring;
 
     public GovernanceLoggerProvider(ILoggerFactory innerFactory, GovernanceRuntimeAdapter adapter)
         : this(innerFactory, adapter, null, null) { }
 
     public GovernanceLoggerProvider(ILoggerFactory innerFactory, GovernanceRuntimeAdapter adapter, CerbiStreamOptions? options, IScoringService? ScoringService)
+        : this(innerFactory, adapter, options, ScoringService, ownsAdapter: true, ownsInnerFactory: false, ownsScoring: true, wrappedProvider: null)
     {
-        _innerFactory = innerFactory;
-        _adapter = adapter;
+    }
+
+    private GovernanceLoggerProvider(
+        ILoggerFactory innerFactory,
+        GovernanceRuntimeAdapter adapter,
+        CerbiStreamOptions? options,
+        IScoringService? ScoringService,
+        bool ownsAdapter,
+        bool ownsInnerFactory,
+        bool ownsScoring,
+        ILoggerProvider? wrappedProvider)
+    {
+        _innerFactory = innerFactory ?? throw new ArgumentNullException(nameof(innerFactory));
+        _adapter = adapter ?? throw new ArgumentNullException(nameof(adapter));
         _options = options;
         _ScoringService = ScoringService;
+        _ownsAdapter = ownsAdapter;
+        _ownsInnerFactory = ownsInnerFactory;
+        _ownsScoring = ownsScoring;
+        _wrappedProvider = wrappedProvider;
 
         if (_ScoringService != null)
         {
@@ -34,13 +55,61 @@ public sealed class GovernanceLoggerProvider : ILoggerProvider
         }
     }
 
+    /// <summary>
+    /// Wraps a single host <see cref="ILoggerProvider"/> so its output is governed/redacted.
+    /// Does not take ownership of <paramref name="adapter"/> or <paramref name="scoring"/>.
+    /// </summary>
+    public static GovernanceLoggerProvider WrapProvider(
+        ILoggerProvider inner,
+        GovernanceRuntimeAdapter adapter,
+        CerbiStreamOptions? options,
+        IScoringService? scoring) =>
+        new(
+            new SingleProviderLoggerFactory(inner),
+            adapter,
+            options,
+            scoring,
+            ownsAdapter: false,
+            ownsInnerFactory: true,
+            ownsScoring: false,
+            wrappedProvider: inner);
+
+    /// <summary>
+    /// Wraps an entire inner <see cref="ILoggerFactory"/> (used when no host providers exist yet).
+    /// </summary>
+    public static GovernanceLoggerProvider WrapFactory(
+        ILoggerFactory inner,
+        GovernanceRuntimeAdapter adapter,
+        CerbiStreamOptions? options,
+        IScoringService? scoring,
+        bool ownsInnerFactory = true) =>
+        new(
+            inner,
+            adapter,
+            options,
+            scoring,
+            ownsAdapter: false,
+            ownsInnerFactory: ownsInnerFactory,
+            ownsScoring: false,
+            wrappedProvider: null);
+
     public ILogger CreateLogger(string categoryName)
         => new GovernanceLogger(_innerFactory.CreateLogger(categoryName), _adapter, _options, _ScoringService);
 
-    public void Dispose() 
+    public void SetScopeProvider(IExternalScopeProvider scopeProvider)
     {
-        _adapter.Dispose();
-        _ScoringService?.Dispose();
+        if (_wrappedProvider is ISupportExternalScope support)
+            support.SetScopeProvider(scopeProvider);
+    }
+
+    public void Dispose()
+    {
+        if (_ownsInnerFactory)
+            _innerFactory.Dispose();
+        if (_ownsAdapter)
+            _adapter.Dispose();
+        if (_ownsScoring)
+            _ScoringService?.Dispose();
     }
 
     private sealed class GovernanceLogger : ILogger
