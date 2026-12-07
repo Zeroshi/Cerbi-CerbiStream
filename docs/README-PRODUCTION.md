@@ -72,7 +72,7 @@ Environment variables (production):
 
 - Symptoms: Exception or no effect
  - Validate that `CERBI_GOVERNANCE_PATH` points to an accessible file
- - Ensure the JSON is valid and contains `LoggingProfiles`
+ - Ensure the JSON is valid canonical Profile JSON (`name` / `appName` / `version` / `fieldSeverities`) or a legacy `LoggingProfiles` wrapper without mixed root canonical members
  - Enable debug logs to verify GovernanceRuntimeAdapter is invoked
 
 - Symptoms: Policy updates not applied

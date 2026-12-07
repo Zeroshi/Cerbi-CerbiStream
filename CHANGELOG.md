@@ -3,6 +3,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
+## Unreleased
+### Fixed
+- Auto-generated `cerbi_governance.json` now uses the canonical Dashboard Profile format accepted by `Cerbi.Governance.Runtime` (no mixed `Version` + `LoggingProfiles` root).
+- Governance/profile failures fail safe inside `ILogger.Log*` instead of throwing to callers.
+- Dev/minimal modes no longer start Azure Service Bus scoring or emit "dropping N events" noise when a queue is not configured.
+- Docs/samples updated to the canonical profile format; MEL console rendered-message redaction documented (inner-factory path).
+
 ## [1.1.22] - 2026-01-01
 ### Security
 - Added an explicit reference to `System.Text.Encodings.Web` 8.0.0 to ensure builds consume a version that addresses CVE-2021-26701.

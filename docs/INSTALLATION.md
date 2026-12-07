@@ -45,16 +45,19 @@ app.Run();
 3) Provide a governance policy file
 Create a JSON file named `cerbi_governance.json` alongside your app or set `CERBI_GOVERNANCE_PATH` to point to it.
 
-Example `cerbi_governance.json`:
+Example `cerbi_governance.json` (canonical Dashboard Profile format):
+```json
 {
- "Version": "1.0.0",
- "LoggingProfiles": {
- "default": {
- "DisallowedFields": ["ssn"],
- "FieldSeverities": { "creditCard": "Forbidden" }
- }
- }
+  "name": "default",
+  "appName": "my-service",
+  "version": "1.0.0",
+  "disallowedFields": ["ssn"],
+  "fieldSeverities": { "ssn": "Forbidden", "creditCard": "Forbidden" }
 }
+```
+
+Legacy `LoggingProfiles` wrappers remain supported when a profile name is supplied and the
+document root does not also include canonical Profile members such as `Version` or `Name`.
 
 4) Configure runtime path (optional)
 - Environment variable: `CERBI_GOVERNANCE_PATH` can point to an absolute path for your policy file.

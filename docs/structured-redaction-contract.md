@@ -11,4 +11,20 @@ The governance logger applies this contract to structured `IEnumerable<KeyValueP
 
 This is not universal text sanitization. Exception contents, literal template text, unstructured messages, nested object properties, configured alias values (the existing alias expansion retains them), concurrent mutation of caller-owned state, and custom formatters for unchanged states are outside the tested redaction domain. Do not place sensitive values in those locations and claim they are protected by this change.
 
+## MEL console path
+
+When the Microsoft.Extensions.Logging console provider is registered as the **inner** factory for
+`AddCerbiGovernanceRuntime(...)` (or via `WithInnerFactoryProvider` on `AddCerbiStream`), structured
+template messages are re-rendered with redacted values. Verified shape:
+
+`Order {OrderId} user {ssn} pw {password}` → `Order 7 user ***REDACTED*** pw ***REDACTED***`
+
+Limitation: providers registered as **siblings** of the governance provider (for example
+`builder.Logging.AddConsole(); builder.Logging.AddCerbiStream();` without wrapping console as the
+inner factory) still receive the original ungoverned state. Put sinks behind governance
+(`AddCerbiGovernanceRuntime(innerFactory, ...)`) when rendered console/file text must be redacted.
+
+Governance/profile load failures are fail-safe: they are reported to stderr/trace and the original
+event is forwarded to the inner logger. They never throw out of `ILogger.Log*`.
+
 Disallowed-field fallback violations are added only when the field exists. Existing violations are retained. An existing `PolicyDisallowedField` or `Forbidden` violation for the same field prevents an equivalent fallback violation; unrelated violations do not suppress it.

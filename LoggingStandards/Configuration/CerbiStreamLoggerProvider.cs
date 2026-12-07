@@ -16,12 +16,16 @@ namespace CerbiStream.Configuration
         {
             _options = options ?? throw new ArgumentNullException(nameof(options));
 
-            Console.WriteLine($"[CerbiStream] Provider init - DisableQueueSending={_options.DisableQueueSending}, QueueHost={!string.IsNullOrWhiteSpace(_options.QueueHost)}, QueueName={_options.QueueName}");
+            // Create ScoringService only when queue sending is enabled and a real Service Bus
+            // connection string was supplied. Default placeholder hosts (e.g. "localhost") must
+            // not spin up a flusher or emit "dropping N events" noise.
+            var hasServiceBus = !_options.DisableQueueSending
+                && !string.IsNullOrWhiteSpace(_options.QueueHost)
+                && _options.QueueHost.IndexOf("Endpoint=", StringComparison.OrdinalIgnoreCase) >= 0
+                && _options.QueueHost.IndexOf("sb://", StringComparison.OrdinalIgnoreCase) >= 0;
 
-            // Create ScoringService if queue sending is enabled
-            if (!_options.DisableQueueSending && !string.IsNullOrWhiteSpace(_options.QueueHost))
+            if (hasServiceBus)
             {
-                Console.WriteLine($"[CerbiStream] Creating ScoringService for queue: {_options.QueueName}");
                 var shippingOptions = new ScoringOptions
                 {
                     Enabled = true,
@@ -33,10 +37,6 @@ namespace CerbiStream.Configuration
                     QueueName = _options.QueueName ?? "cerbishield.log-scoring"
                 };
                 _ScoringService = new ScoringService(shippingOptions, sbOptions);
-            }
-            else
-            {
-                Console.WriteLine("[CerbiStream] ScoringService NOT created - queue disabled or no connection string");
             }
         }
 

@@ -64,6 +64,28 @@ public sealed class GovernanceLoggerProvider : ILoggerProvider
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
+            try
+            {
+                LogCore(logLevel, eventId, state, exception, formatter);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // Governance/profile failures must never escape a log call.
+                ReportGovernanceFailure(ex);
+                try
+                {
+                    _inner.Log(logLevel, eventId, state!, exception, formatter);
+                }
+                catch (Exception innerEx) when (innerEx is not OutOfMemoryException)
+                {
+                    ReportGovernanceFailure(innerEx);
+                }
+            }
+        }
+
+        private void LogCore<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
             var shouldSendToScoring = ShouldSendToScoring;
 
             if (state is IEnumerable<KeyValuePair<string, object>> kvs)
@@ -119,6 +141,20 @@ public sealed class GovernanceLoggerProvider : ILoggerProvider
                 _inner.Log(logLevel, eventId, state!, exception, formatter);
                 if (ShouldSendDetailedScoring(null))
                     SendToScoringQueue(logLevel, scoringMessage!, null, exception);
+            }
+        }
+
+        private static void ReportGovernanceFailure(Exception ex)
+        {
+            try
+            {
+                var message = "[CerbiStream] Governance failed; logging continues without enforcement: " + ex.Message;
+                Console.Error.WriteLine(message);
+                System.Diagnostics.Trace.WriteLine(message);
+            }
+            catch
+            {
+                // Reporting must never throw.
             }
         }
 
