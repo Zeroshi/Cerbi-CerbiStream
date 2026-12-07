@@ -26,8 +26,8 @@ namespace CerbiStream.Classes.OpenTelemetry
         private static bool _addonsProbed;
 
         /// <summary>
-        /// Registers a telemetry provider factory under the given name (e.g. "appinsights", "datadog").
-        /// Add-on packages call this from their public <c>Register</c> entry points.
+        /// Registers or replaces a telemetry provider factory under the given name.
+        /// Prefer this for explicit/custom registrations that must win over add-on defaults.
         /// </summary>
         public static void Register(string providerName, Func<ITelemetryProvider> factory)
         {
@@ -37,6 +37,20 @@ namespace CerbiStream.Classes.OpenTelemetry
                 throw new ArgumentNullException(nameof(factory));
 
             Providers[providerName.Trim()] = factory;
+        }
+
+        /// <summary>
+        /// Registers a telemetry provider factory only when the name is not already present.
+        /// Add-on packages use this for defaults so lazy discovery cannot overwrite a custom <see cref="Register"/>.
+        /// </summary>
+        public static bool TryRegister(string providerName, Func<ITelemetryProvider> factory)
+        {
+            if (string.IsNullOrWhiteSpace(providerName))
+                throw new ArgumentException("Provider name is required.", nameof(providerName));
+            if (factory == null)
+                throw new ArgumentNullException(nameof(factory));
+
+            return Providers.TryAdd(providerName.Trim(), factory);
         }
 
         public static ITelemetryProvider CreateTelemetryProvider(string providerName)
@@ -58,7 +72,7 @@ namespace CerbiStream.Classes.OpenTelemetry
 
         /// <summary>
         /// Invokes public <c>Register()</c> entry points on referenced add-on assemblies (default load context).
-        /// Missing add-ons are ignored.
+        /// Missing add-ons are ignored. Add-on registrars must use <see cref="TryRegister"/>.
         /// </summary>
         public static void EnsureAddonAssembliesLoaded()
         {

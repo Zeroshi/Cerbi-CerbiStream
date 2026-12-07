@@ -12,7 +12,7 @@ public static class CerbiStreamOpenTelemetry
     public static void Register()
     {
         if (Interlocked.Exchange(ref _registered, 1) == 1) return;
-        TelemetryProviderFactory.Register("opentelemetry", static () => new OpenTelemetryProvider());
-        TelemetryProviderFactory.Register("optimizedopentelemetry", static () => new OptimizedTelemetryProvider());
+        TelemetryProviderFactory.TryRegister("opentelemetry", static () => new OpenTelemetryProvider());
+        TelemetryProviderFactory.TryRegister("optimizedopentelemetry", static () => new OptimizedTelemetryProvider());
     }
 }

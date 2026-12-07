@@ -12,6 +12,6 @@ public static class CerbiStreamGcp
     public static void Register()
     {
         if (Interlocked.Exchange(ref _registered, 1) == 1) return;
-        TelemetryProviderFactory.Register("gcpstackdriver", static () => new GCPStackdriverTelemetryProvider());
+        TelemetryProviderFactory.TryRegister("gcpstackdriver", static () => new GCPStackdriverTelemetryProvider());
     }
 }

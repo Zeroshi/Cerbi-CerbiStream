@@ -12,6 +12,6 @@ public static class CerbiStreamApplicationInsights
     public static void Register()
     {
         if (Interlocked.Exchange(ref _registered, 1) == 1) return;
-        TelemetryProviderFactory.Register("appinsights", static () => new AppInsightsTelemetryProvider());
+        TelemetryProviderFactory.TryRegister("appinsights", static () => new AppInsightsTelemetryProvider());
     }
 }

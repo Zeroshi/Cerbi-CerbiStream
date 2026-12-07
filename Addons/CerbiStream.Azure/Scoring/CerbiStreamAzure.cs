@@ -9,10 +9,13 @@ public static class CerbiStreamAzure
 {
     private static int _registered;
 
-    /// <summary>Idempotent registration of the Azure Service Bus scoring shipper.</summary>
+    /// <summary>
+    /// Idempotent registration of the Azure Service Bus scoring shipper.
+    /// Uses <see cref="ScoringServiceFactory.TrySetCreate"/> so an explicitly configured factory is preserved.
+    /// </summary>
     public static void Register()
     {
         if (Interlocked.Exchange(ref _registered, 1) == 1) return;
-        ScoringServiceFactory.Create = static (options, sbOptions) => new ScoringService(options, sbOptions);
+        ScoringServiceFactory.TrySetCreate(static (options, sbOptions) => new ScoringService(options, sbOptions));
     }
 }

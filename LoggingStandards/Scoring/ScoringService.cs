@@ -1,5 +1,6 @@
 using System;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using CerbiShield.Contracts.Scoring;
 
@@ -37,17 +38,34 @@ namespace CerbiStream.Scoring
 
     /// <summary>
     /// Optional factory hook used by core when a real Service Bus connection string is configured.
-    /// The CerbiStream.Azure package sets this via <c>CerbiStreamAzure.Register()</c>.
+    /// The CerbiStream.Azure package installs a default via <see cref="TrySetCreate"/> so an
+    /// explicitly assigned <see cref="Create"/> is never overwritten by lazy discovery.
     /// </summary>
     public static class ScoringServiceFactory
     {
         private static readonly object LoadGate = new();
         private static bool _azureProbed;
+        private static Func<ScoringOptions, ServiceBusOptions, IScoringService>? _create;
 
         /// <summary>
-        /// When set (typically by CerbiStream.Azure), creates an <see cref="IScoringService"/> for Service Bus shipping.
+        /// Creates an <see cref="IScoringService"/> for Service Bus shipping when set.
+        /// Explicit assignment always wins over add-on defaults.
         /// </summary>
-        public static Func<ScoringOptions, ServiceBusOptions, IScoringService>? Create { get; set; }
+        public static Func<ScoringOptions, ServiceBusOptions, IScoringService>? Create
+        {
+            get => _create;
+            set => _create = value;
+        }
+
+        /// <summary>
+        /// Installs a default factory only when none is configured yet.
+        /// Used by CerbiStream.Azure so lazy load cannot clobber a custom <see cref="Create"/>.
+        /// </summary>
+        public static bool TrySetCreate(Func<ScoringOptions, ServiceBusOptions, IScoringService> factory)
+        {
+            if (factory == null) throw new ArgumentNullException(nameof(factory));
+            return Interlocked.CompareExchange(ref _create, factory, null) == null;
+        }
 
         /// <summary>
         /// Creates a scoring service when a factory is registered; otherwise returns null.
@@ -55,7 +73,7 @@ namespace CerbiStream.Scoring
         public static IScoringService? TryCreate(ScoringOptions options, ServiceBusOptions serviceBusOptions)
         {
             EnsureAzureAddonLoaded();
-            return Create?.Invoke(options, serviceBusOptions);
+            return _create?.Invoke(options, serviceBusOptions);
         }
 
         private static void EnsureAzureAddonLoaded()

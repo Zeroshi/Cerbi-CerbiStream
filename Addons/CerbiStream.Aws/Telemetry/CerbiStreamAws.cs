@@ -12,6 +12,6 @@ public static class CerbiStreamAws
     public static void Register()
     {
         if (Interlocked.Exchange(ref _registered, 1) == 1) return;
-        TelemetryProviderFactory.Register("awscloudwatch", static () => new AWSCloudWatchTelemetryProvider());
+        TelemetryProviderFactory.TryRegister("awscloudwatch", static () => new AWSCloudWatchTelemetryProvider());
     }
 }

@@ -2,13 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
+using System.Text.Json;
 using Xunit;
 
 namespace CerbiStream.Tests;
 
 /// <summary>
-/// Asserts the lean CerbiStream core assembly does not reference cloud/vendor SDKs.
+/// Asserts the lean CerbiStream core restore graph has no cloud/vendor SDKs.
 /// </summary>
 public class CoreDependencyClosureTests
 {
@@ -47,14 +47,45 @@ public class CoreDependencyClosureTests
     }
 
     [Fact]
+    public void CoreProjectAssets_HaveNoForbiddenCloudVendorPackages()
+    {
+        var assetsFiles = FindCoreProjectAssets().ToArray();
+        Assert.True(
+            assetsFiles.Length > 0,
+            "Expected LoggingStandards/obj/**/project.assets.json after restore/build. " +
+            "Run `dotnet restore LoggingStandards/CerbiStream.csproj` before these tests.");
+
+        var offenders = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var assetsPath in assetsFiles)
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(assetsPath));
+            if (!doc.RootElement.TryGetProperty("libraries", out var libraries))
+                continue;
+
+            foreach (var library in libraries.EnumerateObject())
+            {
+                // library names look like "AWSSDK.SQS/4.0.2.14"
+                var id = library.Name.Split('/')[0];
+                if (IsForbidden(id))
+                    offenders.Add($"{id} (from {Path.GetFileName(Path.GetDirectoryName(assetsPath))}/{Path.GetFileName(assetsPath)})");
+            }
+        }
+
+        Assert.True(
+            offenders.Count == 0,
+            "CerbiStream core project.assets.json contains forbidden packages:\n - " +
+            string.Join("\n - ", offenders));
+    }
+
+    [Fact]
     public void CoreAssembly_Directory_HasNoForbiddenCloudVendorDllsBesideCore()
     {
         // When tests reference add-ons, those DLLs sit next to the test host — so we inspect only
-        // the CerbiStream.dll reference closure (previous test) plus the packed nupkg when present.
+        // the CerbiStream.dll reference closure plus the packed nupkg when present.
         var packed = FindPackedCoreNupkg();
         if (packed == null)
         {
-            // Pack step may not have run in this test invocation; reference-assembly check is enough.
+            // Pack step may not have run in this test invocation; assets.json check is authoritative.
             return;
         }
 
@@ -69,7 +100,6 @@ public class CoreDependencyClosureTests
                 .Cast<string>()
                 .ToArray();
 
-            // The nupkg should only contain CerbiStream.dll per TFM — never cloud SDKs.
             var offenders = dlls.Where(IsForbidden).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             Assert.True(
                 offenders.Length == 0,
@@ -87,6 +117,22 @@ public class CoreDependencyClosureTests
     {
         return ForbiddenNameFragments.Any(f =>
             assemblyName.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0);
+    }
+
+    private static IEnumerable<string> FindCoreProjectAssets()
+    {
+        var roots = new[]
+        {
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "LoggingStandards", "obj")),
+            Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, "LoggingStandards", "obj")),
+        };
+
+        foreach (var root in roots.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!Directory.Exists(root)) continue;
+            foreach (var file in Directory.GetFiles(root, "project.assets.json", SearchOption.AllDirectories))
+                yield return file;
+        }
     }
 
     private static string? FindPackedCoreNupkg()
@@ -107,7 +153,6 @@ public class CoreDependencyClosureTests
                 .Where(f =>
                 {
                     var name = Path.GetFileName(f);
-                    // Exclude add-on packages: CerbiStream.Aws.*, etc.
                     var after = name.Substring("CerbiStream.".Length);
                     return char.IsDigit(after[0]);
                 })

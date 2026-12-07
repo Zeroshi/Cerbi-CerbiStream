@@ -12,6 +12,6 @@ public static class CerbiStreamDatadog
     public static void Register()
     {
         if (Interlocked.Exchange(ref _registered, 1) == 1) return;
-        TelemetryProviderFactory.Register("datadog", static () => new DatadogTelemetryProvider());
+        TelemetryProviderFactory.TryRegister("datadog", static () => new DatadogTelemetryProvider());
     }
 }
